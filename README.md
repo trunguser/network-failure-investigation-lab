@@ -22,6 +22,8 @@ python3 -m unittest discover -s tests -v
 
 Output is JSON with per-attempt outcomes and elapsed time, plus a median for each phase. Times are observations for the current machine, not a benchmark of network latency.
 
+The CI workflow runs the same tests and experiment on GitHub-hosted Ubuntu and macOS runners. A passing CI result confirms behavior on those runners, not on the author's personal Mac.
+
 For a fixed port you control:
 
 ```bash
