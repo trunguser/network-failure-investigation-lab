@@ -14,11 +14,20 @@ A listener on `127.0.0.1` will allow `connect()` to succeed. After the listener 
 
 ## Observations
 
-Pending execution on the author's Mac. Record the open and closed outcomes, error names, medians, and selected packet flags here. Do not copy measurements from another machine as personal evidence.
+The author cloned the merged repository and ran the two commands on a personal Mac on December 6, 2026. The script selected `127.0.0.1:64697` for this run. No macOS version or Python version was recorded in the supplied output.
+
+| Phase | Application-visible result | Median elapsed time |
+| --- | --- | ---: |
+| Listener open | 8 of 8 `connected` | 0.085 ms |
+| Listener closed | 8 of 8 `ECONNREFUSED` | 0.053 ms |
+
+The first successful connection took 39.07 ms; the other seven took 0.068–0.130 ms. The test command reported `Ran 2 tests in 0.002s` and `OK`. These timings describe this invocation only. Packet capture has **not** been performed or reviewed.
 
 ## Analysis
 
-Pending observations. Separate facts from the socket API, facts visible in a capture, and explanations inferred from TCP behavior.
+The results support the narrow hypothesis that the client can connect while this listener is open and receives a refusal after it closes. `ECONNREFUSED` is a socket API result; this run does not establish which TCP flags appeared on `lo0`. A SYN/SYN-ACK/ACK exchange for a successful connection and a reset for a closed port are protocol hypotheses for the next capture, not observations from this run.
+
+The 39.07 ms first attempt is an outlier relative to the other successful attempts. Its cause is unknown from these data. The median summarizes this small sample but does not justify a claim about network performance or a general difference between open and closed ports.
 
 ## Alternative explanations and limits
 
@@ -26,4 +35,8 @@ Another local process may bind the port after the listener closes. Packet captur
 
 ## Decision and next experiment
 
-After reviewing actual output, decide whether the next question is timeout behavior, IPv6 loopback, or a controlled firewall/drop lab. State why the chosen experiment distinguishes competing explanations.
+Capture only `lo0` traffic for a chosen lab port with the filter in the README, then correlate packet flags and timestamps with the two application phases. Do not publish a raw capture or assert a SYN/RST sequence until it is actually observed. A remote timeout or firewall-drop experiment is a separate question requiring a different controlled setup.
+
+## Provenance
+
+The author ran the experiment and tests on a personal Mac and supplied the terminal output. The implementation and initial documentation were AI-assisted. This interpretation was drafted with AI assistance from the author's reported output; packet-level verification remains open.

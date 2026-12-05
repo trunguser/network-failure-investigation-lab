@@ -6,6 +6,25 @@ A small, controlled TCP experiment on `127.0.0.1`. It compares `connect()` to a 
 
 What can a successful connection and `ECONNREFUSED` tell us about the local TCP endpoint? Which packet-level conclusions cannot be drawn from the socket API alone?
 
+## Evidence boundary
+
+```mermaid
+flowchart TB
+    subgraph Measured["Measured by the Python client"]
+        A["Listener bound to 127.0.0.1"] --> B["8 connect calls succeeded"]
+        B --> C["Close listener"]
+        C --> D["8 connect calls returned ECONNREFUSED"]
+    end
+    subgraph ToCheck["Packet hypothesis: capture still pending"]
+        E["Open port: SYN, SYN-ACK, ACK"]
+        F["Closed port: SYN, then RST"]
+    end
+    B -. "compare with lo0 capture" .-> E
+    D -. "compare with lo0 capture" .-> F
+```
+
+Solid arrows describe the lab procedure and socket observations on the author's Mac. Dotted arrows indicate a protocol explanation to test, not packet evidence already collected. The diagram does not model a remote host or timeout.
+
 ## Scope and setup
 
 - Python 3.10+ standard library; no external service or credentials.
@@ -22,7 +41,7 @@ python3 -m unittest discover -s tests -v
 
 Output is JSON with per-attempt outcomes and elapsed time, plus a median for each phase. Times are observations for the current machine, not a benchmark of network latency.
 
-The CI workflow runs the same tests and experiment on GitHub-hosted Ubuntu and macOS runners. A passing CI result confirms behavior on those runners, not on the author's personal Mac.
+The CI workflow runs the same tests and experiment on GitHub-hosted Ubuntu and macOS runners. CI checks passed for [PR #1](https://github.com/trunguser/network-failure-investigation-lab/pull/1); those results are separate from the author's local run documented below.
 
 For a fixed port you control:
 
@@ -46,7 +65,7 @@ Record whether the observed flags support a SYN/SYN-ACK/ACK exchange in the list
 
 ## Evidence and interpretation
 
-See [the investigation worksheet](docs/investigation.md). It deliberately has no claimed macOS result until the experiment is run and reviewed on that machine.
+The author ran the script and test suite on a personal Mac on December 6, 2026. Eight connections succeeded while listening; eight attempts returned `ECONNREFUSED` after closure. The two tests passed. See [the investigation record](docs/investigation.md) for medians, an outlier, provenance, and the packet-capture gap.
 
 ## Security and operational decisions
 
