@@ -41,6 +41,8 @@ python3 -m unittest discover -s tests -v
 
 Output is JSON with per-attempt outcomes and elapsed time, plus a median for each phase. Times are observations for the current machine, not a benchmark of network latency.
 
+Each new observation also includes `resolve_ms` for `getaddrinfo`, `setup_ms` for socket creation and timeout setup, and `connect_ms` for the `connect` call. `elapsed_ms` spans the whole probe, including cleanup and Python overhead; the rounded components need not add up to it. The earlier Mac results in the [investigation record](docs/investigation.md) used `socket.create_connection()` and have only total elapsed time. Do not compare old and new timing components as though they came from the same implementation.
+
 The CI workflow runs the same tests and experiment on GitHub-hosted Ubuntu and macOS runners. CI checks passed for [PR #1](https://github.com/trunguser/network-failure-investigation-lab/pull/1); those results are separate from the author's local run documented below.
 
 For a fixed port you control:
