@@ -15,15 +15,15 @@ flowchart TB
         B --> C["Close listener"]
         C --> D["8 connect calls returned ECONNREFUSED"]
     end
-    subgraph ToCheck["Packet hypothesis: capture still pending"]
-        E["Open port: SYN, SYN-ACK, ACK"]
-        F["Closed port: SYN, then RST"]
+    subgraph Captured["Observed on macOS lo0 at port 43871"]
+        E["Open: SYN, SYN-ACK, ACK"]
+        F["Closed: SYN, RST-ACK"]
     end
-    B -. "compare with lo0 capture" .-> E
-    D -. "compare with lo0 capture" .-> F
+    B -. "match source ports" .-> E
+    D -. "match source ports" .-> F
 ```
 
-Solid arrows describe the lab procedure and socket observations on the author's Mac. Dotted arrows indicate a protocol explanation to test, not packet evidence already collected. The diagram does not model a remote host or timeout.
+Solid arrows describe the procedure and Python results. Dotted arrows correlate them with selected packet headers captured by the author on `lo0`. The diagram does not model a remote host or timeout; see the [investigation record](docs/investigation.md) for the exact evidence and limits.
 
 ## Scope and setup
 
@@ -61,11 +61,11 @@ sudo tcpdump -i lo0 -nn -s 96 -c 80 'tcp and host 127.0.0.1 and port 43871'
 
 Then run the fixed-port command in the first Terminal. Stop `tcpdump` with Control-C if it does not reach 80 packets. Review the terminal output before publishing: loopback traffic from another process using that port is possible. The capture command prints packet headers only; do not commit raw packet captures or unrelated traffic.
 
-Record whether the observed flags support a SYN/SYN-ACK/ACK exchange in the listening phase and a RST response in the closed phase. If the capture misses packets, say so; do not infer flags from `errno` alone.
+For a shorter capture, run `python3 tcp_lab.py --port 43871 --attempts 1` while a filtered `tcpdump` is running, then stop the capture with Control-C. Match the client source port in the packet headers to the two phases. The author's selected observations appear in the investigation record; `errno` alone cannot show TCP flags.
 
 ## Evidence and interpretation
 
-The author ran the script and test suite on a personal Mac on December 6, 2026. Eight connections succeeded while listening; eight attempts returned `ECONNREFUSED` after closure. The two tests passed. See [the investigation record](docs/investigation.md) for medians, an outlier, provenance, and the packet-capture gap.
+The author ran the script and test suite on a personal Mac on December 6, 2026; two tests passed. A fixed-port run had 8/8 successful connections while listening and 8/8 `ECONNREFUSED` after closure. A filtered `lo0` capture showed handshakes in the first phase and reset acknowledgements in the second. See [the investigation record](docs/investigation.md) for selected packet lines, source-port correlation, medians, an unexplained first-attempt outlier, and provenance.
 
 ## Security and operational decisions
 
