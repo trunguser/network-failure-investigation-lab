@@ -11,8 +11,27 @@ HOST = "127.0.0.1"
 
 def probe(port, timeout):
     started = time.perf_counter_ns()
+    timings = {"resolve_ms": None, "setup_ms": None, "connect_ms": None}
     try:
-        with socket.create_connection((HOST, port), timeout=timeout):
+        resolving = time.perf_counter_ns()
+        try:
+            family, kind, protocol, _, address = socket.getaddrinfo(
+                HOST, port, socket.AF_INET, socket.SOCK_STREAM
+            )[0]
+        finally:
+            timings["resolve_ms"] = round((time.perf_counter_ns() - resolving) / 1_000_000, 3)
+        setting_up = time.perf_counter_ns()
+        try:
+            client = socket.socket(family, kind, protocol)
+            client.settimeout(timeout)
+        finally:
+            timings["setup_ms"] = round((time.perf_counter_ns() - setting_up) / 1_000_000, 3)
+        with client:
+            connecting = time.perf_counter_ns()
+            try:
+                client.connect(address)
+            finally:
+                timings["connect_ms"] = round((time.perf_counter_ns() - connecting) / 1_000_000, 3)
             result = {"outcome": "connected", "errno_name": None}
     except OSError as error:
         result = {
@@ -20,6 +39,7 @@ def probe(port, timeout):
             "errno_name": errno.errorcode.get(error.errno, "UNKNOWN"),
         }
     result["elapsed_ms"] = round((time.perf_counter_ns() - started) / 1_000_000, 3)
+    result.update(timings)
     return result
 
 

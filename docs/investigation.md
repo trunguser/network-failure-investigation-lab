@@ -46,7 +46,7 @@ The first-attempt outliers remain unexplained. A repeat with controlled instrume
 
 ## Next question
 
-Investigate a controlled timeout separately and compare its application-visible error and packet evidence with the immediate refusal here. Keep traffic inside an isolated lab and do not claim that loopback behavior generalizes across NAT or firewalls.
+The original `socket.create_connection()` time includes address resolution, socket setup, and the actual `connect` call. The recorded 39.07 ms and 43.19 ms outliers cannot be attributed to the TCP handshake alone. The next instrumented version separates those intervals; repeat independent runs on the author's Mac to locate the delay before proposing a cause. Its results are pending author verification. A controlled timeout remains a separate future experiment. Keep traffic inside an isolated lab and do not claim that loopback behavior generalizes across NAT or firewalls.
 
 ## Provenance
 
