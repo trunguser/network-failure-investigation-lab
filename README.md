@@ -43,6 +43,16 @@ Output is JSON with per-attempt outcomes and elapsed time, plus a median for eac
 
 Each new observation also includes `resolve_ms` for `getaddrinfo`, `setup_ms` for socket creation and timeout setup, and `connect_ms` for the `connect` call. `elapsed_ms` spans the whole probe, including cleanup and Python overhead; the rounded components need not add up to it. The earlier Mac results in the [investigation record](docs/investigation.md) used `socket.create_connection()` and have only total elapsed time. Do not compare old and new timing components as though they came from the same implementation.
 
+To compare independent runs without publishing raw local output:
+
+```bash
+mkdir -p results
+for i in 1 2 3 4 5; do python3 tcp_lab.py --attempts 8 > "results/run-$i.json"; done
+python3 analyze_runs.py results/run-*.json
+```
+
+The analyzer reports the first successful probe and median of later successful probes for each timing component, separately for each run. It rejects incomplete or unexpected phase outcomes. A count of runs in which the first probe exceeds the rest median is descriptive, not a statistical test or a diagnosis. `results/` is ignored by Git; review any output before sharing it.
+
 The CI workflow runs the same tests and experiment on GitHub-hosted Ubuntu and macOS runners. CI checks passed for [PR #1](https://github.com/trunguser/network-failure-investigation-lab/pull/1); those results are separate from the author's local run documented below.
 
 For a fixed port you control:
