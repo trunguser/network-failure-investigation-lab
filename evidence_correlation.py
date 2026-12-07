@@ -18,15 +18,23 @@ def correlate(report, flows):
     if report["parameters"].get("target") != "127.0.0.1":
         raise ValueError("correlation accepts loopback socket reports only")
     destination_port = report["parameters"]["port"]
-    flow_by_endpoints = {
-        frozenset(flow["endpoints"]): flow
-        for flow in flows
-    }
+    flow_by_endpoints = {}
+    for flow in flows:
+        endpoints = frozenset(flow["endpoints"])
+        if len(endpoints) != 2:
+            raise ValueError("each packet flow must contain two distinct endpoints")
+        if endpoints in flow_by_endpoints:
+            raise ValueError("packet evidence contains ambiguous duplicate flows")
+        flow_by_endpoints[endpoints] = flow
     results = []
     observations = report["observations"]["listening"] + report["observations"]["closed"]
+    source_ports = set()
     for observation in observations:
         if not 0 < observation["source_port"] <= 65535:
             raise ValueError("each observation must contain a valid source_port")
+        if observation["source_port"] in source_ports:
+            raise ValueError("socket report contains an ambiguous reused source_port")
+        source_ports.add(observation["source_port"])
         endpoints = frozenset({
             f"127.0.0.1.{observation['source_port']}",
             f"127.0.0.1.{destination_port}",
