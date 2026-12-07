@@ -52,3 +52,13 @@ The repository stores only [sanitized packet headers](evidence/macos-loopback-20
 Sequence numbers, TCP options, terminal identity, and unrelated output were removed. These two runs
 support the socket-to-packet correlation for this macOS loopback experiment. They do not establish
 a firewall, Wi-Fi, routing, or packet-loss cause, and their one-sample timings are not a benchmark.
+
+The evidence can be checked reproducibly with an explicit invariant:
+
+```bash
+python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
+  --expect-handshakes 2 --expect-refusals 2
+```
+
+This verifies flow count, flag order, and packet direction. It does not turn the capture into proof
+of causes outside the loopback experiment.

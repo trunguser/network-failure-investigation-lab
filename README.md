@@ -36,6 +36,17 @@ python3 packet_evidence.py tests/fixtures/listening.txt
 python3 packet_evidence.py tests/fixtures/closed.txt
 ```
 
+For reviewed evidence, assert the expected number of independent flows:
+
+```bash
+python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
+  --expect-handshakes 2 --expect-refusals 2
+```
+
+The command exits non-zero when a count differs. A handshake is accepted only when packet direction
+also matches client `SYN`, server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is
+reported as `unclassified`.
+
 The fixtures verify parser behavior; they are illustrative inputs, not a claim that a new packet
 capture was run. See [socket-to-packet correlation](docs/socket-to-packet-correlation.md) for the
 evidence table and interpretation boundary.
