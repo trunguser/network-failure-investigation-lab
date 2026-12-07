@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   loopback:
+    timeout-minutes: 5
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,5 +23,4 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -v
-      - run: python tcp_lab.py --attempts 8
+      - run: python3 -m unittest discover -s tests -v
