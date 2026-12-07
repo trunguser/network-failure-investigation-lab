@@ -49,6 +49,15 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "loopback"):
             correlate(self.report, self.flows)
 
+    def test_rejects_reused_source_port(self):
+        self.report["observations"]["closed"][0]["source_port"] = 51000
+        with self.assertRaisesRegex(ValueError, "reused source_port"):
+            correlate(self.report, self.flows)
+
+    def test_rejects_duplicate_packet_flows(self):
+        with self.assertRaisesRegex(ValueError, "duplicate flows"):
+            correlate(self.report, self.flows + [dict(self.flows[0])])
+
 
 if __name__ == "__main__":
     unittest.main()
