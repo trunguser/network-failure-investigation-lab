@@ -49,13 +49,29 @@ def classify_sequence(events):
     return "unclassified"
 
 
+def classify_flows(events):
+    """Group events by endpoint pair and classify each independent TCP flow."""
+    grouped = {}
+    for event in events:
+        flow_key = tuple(sorted((event["source"], event["destination"])))
+        grouped.setdefault(flow_key, []).append(event)
+    return [
+        {
+            "endpoints": list(endpoints),
+            "classification": classify_sequence(flow_events),
+            "events": flow_events,
+        }
+        for endpoints, flow_events in grouped.items()
+    ]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Parse sanitized loopback tcpdump text")
     parser.add_argument("path", help="path to sanitized tcpdump text")
     args = parser.parse_args(argv)
     with open(args.path, encoding="utf-8") as stream:
         events = parse_tcpdump(stream.read())
-    print(json.dumps({"classification": classify_sequence(events), "events": events}, indent=2))
+    print(json.dumps({"flows": classify_flows(events)}, indent=2))
 
 
 if __name__ == "__main__":

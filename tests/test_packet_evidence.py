@@ -1,7 +1,7 @@
 from pathlib import Path
 import unittest
 
-from packet_evidence import classify_flags, classify_sequence, parse_tcpdump
+from packet_evidence import classify_flags, classify_flows, classify_sequence, parse_tcpdump
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -29,6 +29,14 @@ class PacketEvidenceTests(unittest.TestCase):
         events = parse_tcpdump((FIXTURES / "closed.txt").read_text())
         self.assertEqual([item["event"] for item in events], ["SYN", "RST-ACK"])
         self.assertEqual(classify_sequence(events), "refusal")
+
+    def test_user_observed_capture_keeps_flows_separate(self):
+        path = Path(__file__).parents[1] / "docs" / "evidence" / "macos-loopback-2026-12-07.txt"
+        flows = classify_flows(parse_tcpdump(path.read_text()))
+        self.assertEqual(
+            [flow["classification"] for flow in flows],
+            ["handshake", "refusal", "handshake", "refusal"],
+        )
 
 
 if __name__ == "__main__":
