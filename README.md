@@ -63,6 +63,10 @@ unrelated traffic, hostnames, usernames, private addresses, or personal domains.
 - **Fixture-based verification:** unit tests parse the sanitized loopback fixtures.
 - **User-observed evidence:** only output actually supplied from a user's socket run and matching capture.
 
+Two user-observed macOS runs now correlate successful connections with completed handshakes and
+`ECONNREFUSED` with reset acknowledgements. The reviewed, sanitized packet headers and evidence
+limits are recorded in [socket-to-packet correlation](docs/socket-to-packet-correlation.md).
+
 Run the automated tests locally:
 
 ```bash

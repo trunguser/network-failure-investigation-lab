@@ -35,3 +35,20 @@ A user must run and review a real capture separately. Correlation requires the a
 and filtered packet text from the same run, including the destination port and enough packet lines
 to distinguish the listening and closed phases. Loopback timing does not represent Internet
 latency, and this small experiment is not a benchmark.
+
+## User-observed macOS evidence
+
+On December 7, 2026, the user supplied two socket outputs and the corresponding filtered `lo0`
+packet headers for local port `43871`. In both runs, the listening phase reported `connected` and
+the closed phase reported `errno 61` (`ECONNREFUSED`). The packet headers showed these independent
+flows:
+
+| Run | Listening flow | Closed flow |
+| --- | --- | --- |
+| 09:28:58 | client `65019`: `SYN` → `SYN-ACK` → `ACK` | client `65020`: `SYN` → `RST-ACK` |
+| 09:29:07 | client `65029`: `SYN` → `SYN-ACK` → `ACK` | client `65030`: `SYN` → `RST-ACK` |
+
+The repository stores only [sanitized packet headers](evidence/macos-loopback-2026-12-07.txt).
+Sequence numbers, TCP options, terminal identity, and unrelated output were removed. These two runs
+support the socket-to-packet correlation for this macOS loopback experiment. They do not establish
+a firewall, Wi-Fi, routing, or packet-loss cause, and their one-sample timings are not a benchmark.
