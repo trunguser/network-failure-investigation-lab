@@ -1,0 +1,35 @@
+from pathlib import Path
+import unittest
+
+from packet_evidence import classify_flags, classify_sequence, parse_tcpdump
+
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+class PacketEvidenceTests(unittest.TestCase):
+    def test_classifies_supported_flags(self):
+        self.assertEqual(classify_flags("S"), "SYN")
+        self.assertEqual(classify_flags("S."), "SYN-ACK")
+        self.assertEqual(classify_flags("R"), "RST")
+        self.assertEqual(classify_flags("R."), "RST-ACK")
+
+    def test_plain_ack_is_not_syn_ack(self):
+        self.assertEqual(classify_flags("."), "ACK")
+
+    def test_ignores_non_tcpdump_lines(self):
+        self.assertEqual(parse_tcpdump("tcpdump: listening on lo0\nARP, Request who-has 127.0.0.1"), [])
+
+    def test_listening_fixture_is_handshake(self):
+        events = parse_tcpdump((FIXTURES / "listening.txt").read_text())
+        self.assertEqual([item["event"] for item in events], ["SYN", "SYN-ACK", "ACK"])
+        self.assertEqual(classify_sequence(events), "handshake")
+
+    def test_closed_fixture_is_refusal(self):
+        events = parse_tcpdump((FIXTURES / "closed.txt").read_text())
+        self.assertEqual([item["event"] for item in events], ["SYN", "RST-ACK"])
+        self.assertEqual(classify_sequence(events), "refusal")
+
+
+if __name__ == "__main__":
+    unittest.main()
