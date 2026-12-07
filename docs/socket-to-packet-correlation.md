@@ -62,3 +62,19 @@ python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
 
 This verifies flow count, flag order, and packet direction. It does not turn the capture into proof
 of causes outside the loopback experiment.
+
+## Exact source-port correlation for future runs
+
+New socket observations include `source_port`, allowing a verifier to join each application result
+to the packet flow with the same client port and experiment destination port:
+
+```bash
+python3 tcp_lab.py --port 43871 --attempts 1 > socket-run.json
+python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
+```
+
+The verifier expects `connected` to match a handshake and `ECONNREFUSED` to match a refusal. Missing
+flows, conflicting classifications, invalid source ports, and non-loopback reports fail closed.
+Earlier supplied socket JSON did not contain source ports, so this exact join applies only to new
+runs. The older evidence remains correlated by run order and distinct packet flows, as documented
+above.

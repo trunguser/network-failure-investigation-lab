@@ -13,7 +13,8 @@ which TCP flags explain those outcomes, and which causes remain unproven?
 - IPv4 loopback only; the target is fixed at `127.0.0.1`.
 - The listener uses an OS-selected port unless `--port` supplies a controlled local port.
 - The listening phase is followed by a closed phase on the same port.
-- Each observation records phase, attempt index, outcome, numeric and symbolic errno, and elapsed time.
+- Each observation records phase, attempt index, source port, outcome, numeric and symbolic errno,
+  and elapsed time.
 - Timing statistics are separated by outcome so failed connections are never reported as successful latency.
 
 Run the socket experiment:
@@ -46,6 +47,16 @@ python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
 The command exits non-zero when a count differs. A handshake is accepted only when packet direction
 also matches client `SYN`, server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is
 reported as `unclassified`.
+
+For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
+them by source port:
+
+```bash
+python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
+```
+
+The command exits non-zero when an observation has no matching flow or its packet classification
+disagrees with the application outcome. It accepts only reports targeting `127.0.0.1`.
 
 The fixtures verify parser behavior; they are illustrative inputs, not a claim that a new packet
 capture was run. See [socket-to-packet correlation](docs/socket-to-packet-correlation.md) for the
@@ -98,3 +109,5 @@ timeouts, firewall drops, routing faults, packet loss, or Wi-Fi. Differences bet
 and later attempts remain observations until a separate controlled experiment identifies a cause.
 The next investigation should correlate a real, same-run macOS capture with the structured socket
 output, then evaluate timing components separately without treating this sample as a benchmark.
+The source-port implementation uses an explicitly created and bound socket. Its elapsed values are
+not directly comparable with older runs that used `socket.create_connection()`.
