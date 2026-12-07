@@ -14,6 +14,7 @@ class LoopbackExperimentTests(unittest.TestCase):
         for phase in ("listening", "closed"):
             self.assertEqual([item["attempt_index"] for item in result[phase]], [1, 2, 3])
             self.assertTrue(all(item["phase"] == phase for item in result[phase]))
+            self.assertTrue(all(0 < item["source_port"] <= 65535 for item in result[phase]))
 
     def test_summary_separates_success_and_error_timing(self):
         records = [

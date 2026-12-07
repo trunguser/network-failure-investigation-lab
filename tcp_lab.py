@@ -11,15 +11,20 @@ HOST = "127.0.0.1"
 
 def probe(port, timeout, phase, attempt_index):
     started = time.perf_counter_ns()
-    try:
-        with socket.create_connection((HOST, port), timeout=timeout):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.bind((HOST, 0))
+        source_port = client.getsockname()[1]
+        try:
+            client.connect((HOST, port))
             result = {"outcome": "connected", "errno_number": None, "errno_name": None}
-    except OSError as error:
-        result = {
-            "outcome": "error",
-            "errno_number": error.errno,
-            "errno_name": errno.errorcode.get(error.errno, "UNKNOWN"),
-        }
+        except OSError as error:
+            result = {
+                "outcome": "error",
+                "errno_number": error.errno,
+                "errno_name": errno.errorcode.get(error.errno, "UNKNOWN"),
+            }
+    result["source_port"] = source_port
     result["phase"] = phase
     result["attempt_index"] = attempt_index
     result["elapsed_ms"] = round((time.perf_counter_ns() - started) / 1_000_000, 3)
