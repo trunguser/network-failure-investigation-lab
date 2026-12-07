@@ -1,7 +1,15 @@
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 
-from packet_evidence import classify_flags, classify_flows, classify_sequence, parse_tcpdump
+from packet_evidence import (
+    classify_flags,
+    classify_flows,
+    classify_sequence,
+    parse_tcpdump,
+    summarize_flows,
+)
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -30,6 +38,15 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertEqual([item["event"] for item in events], ["SYN", "RST-ACK"])
         self.assertEqual(classify_sequence(events), "refusal")
 
+    def test_handshake_requires_correct_packet_direction(self):
+        events = parse_tcpdump((FIXTURES / "listening.txt").read_text())
+        events[1]["source"], events[1]["destination"] = events[1]["destination"], events[1]["source"]
+        self.assertEqual(classify_sequence(events), "unclassified")
+
+    def test_incomplete_handshake_is_unclassified(self):
+        events = parse_tcpdump((FIXTURES / "listening.txt").read_text())
+        self.assertEqual(classify_sequence(events[:2]), "unclassified")
+
     def test_user_observed_capture_keeps_flows_separate(self):
         path = Path(__file__).parents[1] / "docs" / "evidence" / "macos-loopback-2026-12-07.txt"
         flows = classify_flows(parse_tcpdump(path.read_text()))
@@ -37,6 +54,30 @@ class PacketEvidenceTests(unittest.TestCase):
             [flow["classification"] for flow in flows],
             ["handshake", "refusal", "handshake", "refusal"],
         )
+        self.assertEqual(
+            summarize_flows(flows),
+            {
+                "flow_count": 4,
+                "classification_counts": {"handshake": 2, "refusal": 2, "unclassified": 0},
+            },
+        )
+
+    def test_cli_rejects_evidence_count_mismatch(self):
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "packet_evidence.py",
+                str(FIXTURES / "listening.txt"),
+                "--expect-handshakes",
+                "2",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn('"expected": 2', completed.stderr)
+        self.assertIn('"observed": 1', completed.stderr)
 
 
 if __name__ == "__main__":

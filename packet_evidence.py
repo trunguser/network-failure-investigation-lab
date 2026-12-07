@@ -41,10 +41,27 @@ def parse_tcpdump(text):
 
 
 def classify_sequence(events):
-    kinds = [event["event"] for event in events]
-    if kinds[:3] == ["SYN", "SYN-ACK", "ACK"]:
+    if not events or events[0]["event"] != "SYN":
+        return "unclassified"
+    initiator = events[0]["source"]
+    responder = events[0]["destination"]
+
+    def direction(event, source, destination):
+        return event["source"] == source and event["destination"] == destination
+
+    if (
+        len(events) >= 3
+        and events[1]["event"] == "SYN-ACK"
+        and direction(events[1], responder, initiator)
+        and events[2]["event"] == "ACK"
+        and direction(events[2], initiator, responder)
+    ):
         return "handshake"
-    if len(kinds) >= 2 and kinds[0] == "SYN" and kinds[1] in {"RST", "RST-ACK"}:
+    if (
+        len(events) >= 2
+        and events[1]["event"] in {"RST", "RST-ACK"}
+        and direction(events[1], responder, initiator)
+    ):
         return "refusal"
     return "unclassified"
 
@@ -65,13 +82,42 @@ def classify_flows(events):
     ]
 
 
+def summarize_flows(flows):
+    counts = {name: 0 for name in ("handshake", "refusal", "unclassified")}
+    for flow in flows:
+        counts[flow["classification"]] += 1
+    return {"flow_count": len(flows), "classification_counts": counts}
+
+
+def non_negative(value):
+    parsed = int(value)
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("expected count must be non-negative")
+    return parsed
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Parse sanitized loopback tcpdump text")
     parser.add_argument("path", help="path to sanitized tcpdump text")
+    parser.add_argument("--expect-handshakes", type=non_negative)
+    parser.add_argument("--expect-refusals", type=non_negative)
     args = parser.parse_args(argv)
     with open(args.path, encoding="utf-8") as stream:
         events = parse_tcpdump(stream.read())
-    print(json.dumps({"flows": classify_flows(events)}, indent=2))
+    flows = classify_flows(events)
+    summary = summarize_flows(flows)
+    print(json.dumps({"summary": summary, "flows": flows}, indent=2))
+    expected = {
+        "handshake": args.expect_handshakes,
+        "refusal": args.expect_refusals,
+    }
+    mismatches = {
+        name: {"expected": count, "observed": summary["classification_counts"][name]}
+        for name, count in expected.items()
+        if count is not None and summary["classification_counts"][name] != count
+    }
+    if mismatches:
+        raise SystemExit("packet evidence count mismatch: " + json.dumps(mismatches, sort_keys=True))
 
 
 if __name__ == "__main__":
