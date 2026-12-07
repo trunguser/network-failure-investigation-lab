@@ -9,16 +9,19 @@ import time
 HOST = "127.0.0.1"
 
 
-def probe(port, timeout):
+def probe(port, timeout, phase, attempt_index):
     started = time.perf_counter_ns()
     try:
         with socket.create_connection((HOST, port), timeout=timeout):
-            result = {"outcome": "connected", "errno_name": None}
+            result = {"outcome": "connected", "errno_number": None, "errno_name": None}
     except OSError as error:
         result = {
             "outcome": "error",
+            "errno_number": error.errno,
             "errno_name": errno.errorcode.get(error.errno, "UNKNOWN"),
         }
+    result["phase"] = phase
+    result["attempt_index"] = attempt_index
     result["elapsed_ms"] = round((time.perf_counter_ns() - started) / 1_000_000, 3)
     return result
 
@@ -30,12 +33,12 @@ def run(attempts, timeout, port=0):
         listener.bind((HOST, port))
         selected_port = listener.getsockname()[1]
         listener.listen(attempts)
-        listening = [probe(selected_port, timeout) for _ in range(attempts)]
+        listening = [probe(selected_port, timeout, "listening", index) for index in range(1, attempts + 1)]
         if any(item["outcome"] == "connected" for item in listening):
             for _ in range(sum(item["outcome"] == "connected" for item in listening)):
                 with listener.accept()[0]:
                     pass
-    closed = [probe(selected_port, timeout) for _ in range(attempts)]
+    closed = [probe(selected_port, timeout, "closed", index) for index in range(1, attempts + 1)]
     return {
         "target": HOST,
         "port": selected_port,
@@ -47,11 +50,27 @@ def run(attempts, timeout, port=0):
 
 
 def summarize(records):
-    values = [item["elapsed_ms"] for item in records]
+    def timing(outcome):
+        values = [item["elapsed_ms"] for item in records if item["outcome"] == outcome]
+        if not values:
+            return {"sample_count": 0, "median_ms": None, "minimum_ms": None, "maximum_ms": None}
+        return {
+            "sample_count": len(values),
+            "median_ms": round(statistics.median(values), 3),
+            "minimum_ms": min(values),
+            "maximum_ms": max(values),
+        }
+
+    errno_distribution = {}
+    for item in records:
+        if item["errno_name"]:
+            errno_distribution[item["errno_name"]] = errno_distribution.get(item["errno_name"], 0) + 1
     return {
-        "outcomes": {name: sum(item["outcome"] == name for item in records) for name in ("connected", "error")},
-        "errno_names": sorted({item["errno_name"] for item in records if item["errno_name"]}),
-        "median_elapsed_ms": round(statistics.median(values), 3),
+        "sample_count": len(records),
+        "success_count": sum(item["outcome"] == "connected" for item in records),
+        "error_count": sum(item["outcome"] == "error" for item in records),
+        "errno_distribution": errno_distribution,
+        "timing_by_outcome": {name: timing(name) for name in ("connected", "error")},
     }
 
 
@@ -73,9 +92,9 @@ def main():
         "observations": {"listening": result["listening"], "closed": result["closed"]},
     }
     print(json.dumps(report, indent=2))
-    if report["listening"]["outcomes"]["connected"] != args.attempts:
+    if report["listening"]["success_count"] != args.attempts:
         raise SystemExit("Listening phase differed from the hypothesis; inspect observations")
-    if report["closed"]["errno_names"] != ["ECONNREFUSED"]:
+    if report["closed"]["errno_distribution"] != {"ECONNREFUSED": args.attempts}:
         raise SystemExit("Closed phase differed from the hypothesis; inspect observations")
 
 
