@@ -1,3 +1,4 @@
+from copy import deepcopy
 import unittest
 
 from evidence_correlation import correlate
@@ -9,7 +10,9 @@ def observation(phase, attempt, source_port, outcome, errno_name=None):
         "attempt_index": attempt,
         "source_port": source_port,
         "outcome": outcome,
+        "errno_number": 111 if outcome == "error" else None,
         "errno_name": errno_name,
+        "elapsed_ms": 0.1,
     }
 
 
@@ -30,7 +33,15 @@ def flow(source_port, destination_port, classification, reverse=False):
 class EvidenceCorrelationTests(unittest.TestCase):
     def setUp(self):
         self.report = {
-            "parameters": {"target": "127.0.0.1", "port": 45000},
+            "experiment": "tcp-loopback-open-vs-closed",
+            "parameters": {
+                "target": "127.0.0.1",
+                "port": 45000,
+                "attempts_per_phase": 1,
+                "timeout_seconds": 1.0,
+            },
+            "listening": {},
+            "closed": {},
             "observations": {
                 "listening": [observation("listening", 1, 51000, "connected")],
                 "closed": [observation("closed", 1, 51001, "error", "ECONNREFUSED")],
@@ -74,6 +85,10 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.report["observations"]["listening"].append(
             observation("listening", 2, 51000, "connected")
         )
+        self.report["observations"]["closed"].append(
+            observation("closed", 2, 51002, "error", "ECONNREFUSED")
+        )
+        self.report["parameters"]["attempts_per_phase"] = 2
         result = correlate(self.report, self.flows)
         self.assertEqual(
             [item["status"] for item in result["correlations"][:2]],
@@ -84,6 +99,43 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.report["parameters"]["target"] = "192.0.2.1"
         with self.assertRaisesRegex(ValueError, "loopback"):
             correlate(self.report, self.flows)
+
+    def test_rejects_missing_phase_observation(self):
+        report = deepcopy(self.report)
+        report["observations"]["closed"] = []
+        with self.assertRaisesRegex(ValueError, "observation count"):
+            correlate(report, self.flows)
+
+    def test_rejects_nonsequential_attempt_index(self):
+        report = deepcopy(self.report)
+        report["observations"]["listening"][0]["attempt_index"] = 2
+        with self.assertRaisesRegex(ValueError, "indexes are not sequential"):
+            correlate(report, self.flows)
+
+    def test_rejects_phase_mismatch(self):
+        report = deepcopy(self.report)
+        report["observations"]["listening"][0]["phase"] = "closed"
+        with self.assertRaisesRegex(ValueError, "phase"):
+            correlate(report, self.flows)
+
+    def test_rejects_errno_on_connected_observation(self):
+        report = deepcopy(self.report)
+        report["observations"]["listening"][0]["errno_number"] = 111
+        report["observations"]["listening"][0]["errno_name"] = "ECONNREFUSED"
+        with self.assertRaisesRegex(ValueError, "cannot contain errno"):
+            correlate(report, self.flows)
+
+    def test_rejects_nonfinite_elapsed_time(self):
+        report = deepcopy(self.report)
+        report["observations"]["listening"][0]["elapsed_ms"] = float("nan")
+        with self.assertRaisesRegex(ValueError, "elapsed time"):
+            correlate(report, self.flows)
+
+    def test_rejects_unexpected_observation_field(self):
+        report = deepcopy(self.report)
+        report["observations"]["listening"][0]["hostname"] = "not-allowed"
+        with self.assertRaisesRegex(ValueError, "unsupported schema"):
+            correlate(report, self.flows)
 
 
 if __name__ == "__main__":

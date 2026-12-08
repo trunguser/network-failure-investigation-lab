@@ -95,6 +95,17 @@ Malformed packet-like fixture lines, conflicting classifications, invalid ports,
 reports fail closed. The output retains `matched_count` and `unmatched_count` and adds per-status
 counts, directional endpoint fields, and unused-flow count. Flow output now separates reused tuples
 and includes initiator/responder fields; consumers of the earlier flow schema must account for this.
+
+The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current
+top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;
+indexes must be sequential; phase labels must match their containing section; elapsed values must be
+finite and non-negative; and outcome/errno fields must be internally consistent. The `listening` and
+`closed` summary objects remain descriptive output and are not used as correlation keys.
+
+This strict validation means older or independently edited socket JSON can be rejected even when it
+contains some familiar fields. Generate a fresh report with the current `tcp_lab.py` rather than
+adding guessed defaults. Validation establishes structural consistency only; it does not prove that
+the report and capture came from the same execution.
 Earlier supplied socket JSON did not contain source ports, so this exact join applies only to new
 runs. The older evidence remains correlated by run order and distinct packet flows, as documented
 above.
