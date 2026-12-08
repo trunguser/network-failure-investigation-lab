@@ -138,12 +138,14 @@ def correlate(report, flows):
         status: sum(item["status"] == status for item in results)
         for status in ("matched", "missing", "mismatched", "ambiguous")
     }
+    unused_flow_count = len(flows) - len(consumed)
     return {
         "observation_count": len(results),
         "matched_count": status_counts["matched"],
         "unmatched_count": len(results) - status_counts["matched"],
         "status_counts": status_counts,
-        "unused_flow_count": len(flows) - len(consumed),
+        "unused_flow_count": unused_flow_count,
+        "evidence_complete": status_counts["matched"] == len(results) and unused_flow_count == 0,
         "correlations": results,
     }
 
@@ -162,8 +164,12 @@ def main(argv=None):
     except (json.JSONDecodeError, ValueError) as error:
         parser.error(f"invalid evidence input: {error}")
     print(json.dumps(result, indent=2))
-    if result["unmatched_count"]:
-        raise SystemExit(f"{result['unmatched_count']} socket observation(s) were not uniquely verified")
+    if not result["evidence_complete"]:
+        raise SystemExit(
+            "evidence set is not closed: "
+            f"{result['unmatched_count']} unverified observation(s), "
+            f"{result['unused_flow_count']} unused packet flow(s)"
+        )
 
 
 if __name__ == "__main__":
