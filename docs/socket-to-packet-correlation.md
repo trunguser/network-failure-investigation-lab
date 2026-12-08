@@ -91,9 +91,19 @@ means the capture does not contain enough evidence; it does not establish timeou
 or packet loss. Mismatched means one candidate conflicts with the application outcome. Ambiguous
 means the evidence cannot identify one unique candidate.
 
+Correlation also enforces evidence-set closure. A successful result requires every observation to
+be `matched` and every parsed flow to be consumed exactly once. Packet flows with another source or
+destination remain unused rather than being attached to the nearest observation. Any unused flow
+makes `evidence_complete` false and causes the command to exit non-zero. This is useful for detecting
+captures that include another run, stale traffic, or an orphan sequence.
+
+Closure is an internal consistency property, not provenance. Two separately created files could
+still contain a compatible directional tuple. The repository therefore does not claim that closure
+cryptographically proves both inputs came from one execution.
+
 Malformed packet-like fixture lines, conflicting classifications, invalid ports, and non-loopback
 reports fail closed. The output retains `matched_count` and `unmatched_count` and adds per-status
-counts, directional endpoint fields, and unused-flow count. Flow output now separates reused tuples
+counts, directional endpoint fields, unused-flow count, and `evidence_complete`. Flow output now separates reused tuples
 and includes initiator/responder fields; consumers of the earlier flow schema must account for this.
 
 The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current

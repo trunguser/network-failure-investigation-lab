@@ -1,4 +1,8 @@
 from copy import deepcopy
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from evidence_correlation import correlate
@@ -57,16 +61,19 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["matched_count"], 2)
         self.assertEqual(result["unmatched_count"], 0)
         self.assertEqual(result["status_counts"]["matched"], 2)
+        self.assertTrue(result["evidence_complete"])
 
     def test_same_source_port_with_other_destination_is_not_selected(self):
         result = correlate(self.report, [flow(51000, 45001, "handshake")] + self.flows)
         self.assertEqual(result["correlations"][0]["status"], "matched")
         self.assertEqual(result["unused_flow_count"], 1)
+        self.assertFalse(result["evidence_complete"])
 
     def test_duplicate_directional_flow_is_ambiguous(self):
         result = correlate(self.report, [self.flows[0], dict(self.flows[0]), self.flows[1]])
         self.assertEqual(result["correlations"][0]["status"], "ambiguous")
         self.assertEqual(result["status_counts"]["ambiguous"], 1)
+        self.assertFalse(result["evidence_complete"])
 
     def test_wrong_packet_direction_does_not_match(self):
         result = correlate(self.report, [flow(51000, 45000, "handshake", reverse=True), self.flows[1]])
@@ -76,6 +83,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
         result = correlate(self.report, self.flows[:1])
         self.assertEqual(result["correlations"][1]["status"], "missing")
         self.assertIsNone(result["correlations"][1]["observed_packet_classification"])
+        self.assertFalse(result["evidence_complete"])
 
     def test_classification_conflict_is_mismatched(self):
         result = correlate(self.report, [self.flows[0], flow(51001, 45000, "handshake")])
@@ -136,6 +144,30 @@ class EvidenceCorrelationTests(unittest.TestCase):
         report["observations"]["listening"][0]["hostname"] = "not-allowed"
         with self.assertRaisesRegex(ValueError, "unsupported schema"):
             correlate(report, self.flows)
+
+    def test_cli_rejects_unused_packet_flow(self):
+        packet_text = "\n".join((
+            "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]",
+            "12:00:00 IP 127.0.0.1.45000 > 127.0.0.1.51000: Flags [S.]",
+            "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [.]",
+            "12:00:01 IP 127.0.0.1.51001 > 127.0.0.1.45000: Flags [S]",
+            "12:00:01 IP 127.0.0.1.45000 > 127.0.0.1.51001: Flags [R.]",
+            "12:00:02 IP 127.0.0.1.52000 > 127.0.0.1.45000: Flags [S]",
+            "12:00:02 IP 127.0.0.1.45000 > 127.0.0.1.52000: Flags [R.]",
+        ))
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as socket_file, tempfile.NamedTemporaryFile("w", encoding="utf-8") as packet_file:
+            json.dump(self.report, socket_file)
+            socket_file.flush()
+            packet_file.write(packet_text)
+            packet_file.flush()
+            completed = subprocess.run(
+                [sys.executable, "evidence_correlation.py", socket_file.name, packet_file.name],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("0 unverified observation(s), 1 unused packet flow(s)", completed.stderr)
 
 
 if __name__ == "__main__":

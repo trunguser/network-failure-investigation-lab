@@ -70,6 +70,12 @@ Each observation receives one status:
 The command exits non-zero unless every observation is `matched`. It accepts only reports targeting
 `127.0.0.1`. Malformed packet-like lines fail closed without echoing their raw contents.
 
+The evidence set is complete only when every socket observation has one unique matching flow and
+every parsed packet flow is consumed by one observation. An extra stale, unrelated, or orphan flow
+keeps `evidence_complete` false and makes the CLI exit non-zero even when all requested observations
+matched. This closure check detects a mixed capture; it does not prove that two otherwise consistent
+files came from the same execution.
+
 Before matching, the correlator validates the application report fields it relies on: experiment,
 loopback parameters, positive finite timeout, attempts per phase, sequential attempt indexes,
 phase membership, source port, finite elapsed time, outcome, and errno consistency. Missing or
