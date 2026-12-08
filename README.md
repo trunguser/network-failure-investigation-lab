@@ -46,7 +46,9 @@ python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
 
 The command exits non-zero when a count differs. A handshake is accepted only when packet direction
 also matches client `SYN`, server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is
-reported as `unclassified`.
+reported as `unclassified`. Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
+and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
+downgraded to a supported event.
 
 For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
 them by directional flow identity:

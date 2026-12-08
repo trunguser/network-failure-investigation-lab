@@ -101,10 +101,12 @@ Closure is an internal consistency property, not provenance. Two separately crea
 still contain a compatible directional tuple. The repository therefore does not claim that closure
 cryptographically proves both inputs came from one execution.
 
-Malformed packet-like fixture lines, conflicting classifications, invalid ports, and non-loopback
-reports fail closed. The output retains `matched_count` and `unmatched_count` and adds per-status
-counts, directional endpoint fields, unused-flow count, and `evidence_complete`. Flow output now separates reused tuples
-and includes initiator/responder fields; consumers of the earlier flow schema must account for this.
+Malformed packet-like fixture lines, unsupported composite TCP flag tokens, conflicting
+classifications, invalid ports, and non-loopback reports fail closed. A flag token is never accepted
+solely because it contains `S`, `F`, or `R`. The output retains `matched_count` and `unmatched_count`
+and adds per-status counts, directional endpoint fields, unused-flow count, and `evidence_complete`.
+Flow output now separates reused tuples and includes initiator/responder fields; consumers of the
+earlier flow schema must account for this.
 
 The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;

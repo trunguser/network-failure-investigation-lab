@@ -20,11 +20,22 @@ class PacketEvidenceTests(unittest.TestCase):
     def test_classifies_supported_flags(self):
         self.assertEqual(classify_flags("S"), "SYN")
         self.assertEqual(classify_flags("S."), "SYN-ACK")
+        self.assertEqual(classify_flags("F"), "FIN")
+        self.assertEqual(classify_flags("F."), "FIN")
         self.assertEqual(classify_flags("R"), "RST")
         self.assertEqual(classify_flags("R."), "RST-ACK")
 
     def test_plain_ack_is_not_syn_ack(self):
         self.assertEqual(classify_flags("."), "ACK")
+
+    def test_composite_or_unknown_flags_are_not_downgraded(self):
+        self.assertIsNone(classify_flags("SFP."))
+        self.assertIsNone(classify_flags("RZ."))
+
+    def test_parser_rejects_flags_outside_the_evidence_model(self):
+        raw = "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [SFP.]"
+        with self.assertRaisesRegex(ValueError, "unsupported TCP flags at line 1"):
+            parse_tcpdump(raw)
 
     def test_ignores_non_tcpdump_lines(self):
         self.assertEqual(parse_tcpdump("tcpdump: listening on lo0\nARP, Request who-has 127.0.0.1"), [])
