@@ -49,14 +49,26 @@ also matches client `SYN`, server `SYN-ACK`, and client `ACK`; an incomplete or 
 reported as `unclassified`.
 
 For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
-them by source port:
+them by directional flow identity:
 
 ```bash
 python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
 ```
 
-The command exits non-zero when an observation has no matching flow or its packet classification
-disagrees with the application outcome. It accepts only reports targeting `127.0.0.1`.
+The identity is source IP, source port, destination IP, destination port, plus the packet outcome
+expected from the application observation. Source port alone is insufficient because captures can
+contain an older flow, a reused tuple, or traffic to another destination. Phase remains an
+application-side invariant; sanitized `tcpdump` text has no trustworthy phase label.
+
+Each observation receives one status:
+
+- `matched`: exactly one directional flow has the expected handshake or refusal classification.
+- `missing`: no directional flow has that identity; the cause is not inferred.
+- `mismatched`: one flow exists but its classification conflicts with the socket outcome.
+- `ambiguous`: multiple candidate flows exist or one flow would be consumed twice.
+
+The command exits non-zero unless every observation is `matched`. It accepts only reports targeting
+`127.0.0.1`. Malformed packet-like lines fail closed without echoing their raw contents.
 
 The fixtures verify parser behavior; they are illustrative inputs, not a claim that a new packet
 capture was run. See [socket-to-packet correlation](docs/socket-to-packet-correlation.md) for the
@@ -111,3 +123,6 @@ The next investigation should correlate a real, same-run macOS capture with the 
 output, then evaluate timing components separately without treating this sample as a benchmark.
 The source-port implementation uses an explicitly created and bound socket. Its elapsed values are
 not directly comparable with older runs that used `socket.create_connection()`.
+Correlation still cannot align independent clock domains. Packet loss, truncated capture,
+retransmission, NAT, and OS-specific TCP behavior can produce missing or ambiguous evidence; those
+states are not proof of their own cause.

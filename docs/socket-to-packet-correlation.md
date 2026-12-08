@@ -63,18 +63,42 @@ python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
 This verifies flow count, flag order, and packet direction. It does not turn the capture into proof
 of causes outside the loopback experiment.
 
-## Exact source-port correlation for future runs
+## Strict directional correlation for future runs
 
 New socket observations include `source_port`, allowing a verifier to join each application result
-to the packet flow with the same client port and experiment destination port:
+to packet evidence using this directional identity:
+
+```text
+source IP + source port + destination IP + destination port + expected packet outcome
+```
+
+Both IP addresses are fixed to `127.0.0.1` in this lab. The expected outcome is `handshake` for
+`connected` and `refusal` for `ECONNREFUSED`. Phase is checked against the socket report section but
+is not treated as a packet field because sanitized `tcpdump` text does not carry a phase label.
 
 ```bash
 python3 tcp_lab.py --port 43871 --attempts 1 > socket-run.json
 python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
 ```
 
-The verifier expects `connected` to match a handshake and `ECONNREFUSED` to match a refusal. Missing
-flows, conflicting classifications, invalid source ports, and non-loopback reports fail closed.
+Source port alone is not a sufficient identity: the same port can appear with another destination,
+an old capture can contain a previous flow, and a tuple can be reused. Every `SYN` therefore starts
+a separate candidate sequence. Multiple candidates for one directional identity are `ambiguous`;
+the verifier does not silently select the first. A candidate flow is consumed at most once.
+
+The verifier reports `matched`, `missing`, `mismatched`, or `ambiguous` for each observation. Missing
+means the capture does not contain enough evidence; it does not establish timeout, firewall policy,
+or packet loss. Mismatched means one candidate conflicts with the application outcome. Ambiguous
+means the evidence cannot identify one unique candidate.
+
+Malformed packet-like fixture lines, conflicting classifications, invalid ports, and non-loopback
+reports fail closed. The output retains `matched_count` and `unmatched_count` and adds per-status
+counts, directional endpoint fields, and unused-flow count. Flow output now separates reused tuples
+and includes initiator/responder fields; consumers of the earlier flow schema must account for this.
 Earlier supplied socket JSON did not contain source ports, so this exact join applies only to new
 runs. The older evidence remains correlated by run order and distinct packet flows, as documented
 above.
+
+Test fixtures are synthetic, sanitized inputs used to protect invariants. They are not described as
+new packet captures. Remaining limits include clock-domain alignment, truncated capture, dropped
+packets, retransmission ambiguity, NAT outside this loopback scope, and OS-specific TCP behavior.

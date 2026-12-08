@@ -1,6 +1,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from packet_evidence import (
@@ -46,6 +47,32 @@ class PacketEvidenceTests(unittest.TestCase):
     def test_incomplete_handshake_is_unclassified(self):
         events = parse_tcpdump((FIXTURES / "listening.txt").read_text())
         self.assertEqual(classify_sequence(events[:2]), "unclassified")
+
+    def test_reused_tuple_creates_distinct_candidate_flows(self):
+        fixture = (FIXTURES / "listening.txt").read_text()
+        flows = classify_flows(parse_tcpdump(fixture + fixture))
+        self.assertEqual(len(flows), 2)
+        self.assertEqual([flow["classification"] for flow in flows], ["handshake", "handshake"])
+
+    def test_malformed_packet_like_line_is_rejected_without_echoing_input(self):
+        raw = "private-marker 127.0.0.1.bad > 127.0.0.1.45000: Flags [S]"
+        with self.assertRaisesRegex(ValueError, "line 1") as raised:
+            parse_tcpdump(raw)
+        self.assertNotIn("private-marker", str(raised.exception))
+
+    def test_cli_rejects_malformed_sanitized_input_clearly(self):
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as fixture:
+            fixture.write("private-marker 127.0.0.1.bad > 127.0.0.1.45000: Flags [S]\n")
+            fixture.flush()
+            completed = subprocess.run(
+                [sys.executable, "packet_evidence.py", fixture.name],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("malformed TCP packet evidence at line 1", completed.stderr)
+        self.assertNotIn("private-marker", completed.stderr)
 
     def test_user_observed_capture_keeps_flows_separate(self):
         path = Path(__file__).parents[1] / "docs" / "evidence" / "macos-loopback-2026-12-07.txt"

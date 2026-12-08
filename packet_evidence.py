@@ -6,7 +6,8 @@ import re
 
 
 PACKET_RE = re.compile(
-    r"(?P<src>127\.0\.0\.1\.\d+)\s+>\s+(?P<dst>127\.0\.0\.1\.\d+):.*?Flags \[(?P<flags>[^]]+)\]"
+    r"(?P<src_ip>127\.0\.0\.1)\.(?P<src_port>\d+)\s+>\s+"
+    r"(?P<dst_ip>127\.0\.0\.1)\.(?P<dst_port>\d+):.*?Flags \[(?P<flags>[^]]+)\]"
 )
 
 
@@ -27,16 +28,29 @@ def parse_tcpdump(text):
     for line_number, line in enumerate(text.splitlines(), start=1):
         match = PACKET_RE.search(line)
         if not match:
+            if "Flags [" in line or ("127.0.0.1" in line and " > " in line):
+                raise ValueError(f"malformed TCP packet evidence at line {line_number}")
             continue
+        source_port = int(match.group("src_port"))
+        destination_port = int(match.group("dst_port"))
+        if not 1 <= source_port <= 65535 or not 1 <= destination_port <= 65535:
+            raise ValueError(f"invalid TCP endpoint at line {line_number}")
         event = classify_flags(match.group("flags"))
-        if event:
-            events.append({
-                "line_number": line_number,
-                "source": match.group("src"),
-                "destination": match.group("dst"),
-                "flags": match.group("flags"),
-                "event": event,
-            })
+        if event is None:
+            raise ValueError(f"unsupported TCP flags at line {line_number}")
+        source = f"{match.group('src_ip')}.{source_port}"
+        destination = f"{match.group('dst_ip')}.{destination_port}"
+        events.append({
+            "line_number": line_number,
+            "source": source,
+            "source_ip": match.group("src_ip"),
+            "source_port": source_port,
+            "destination": destination,
+            "destination_ip": match.group("dst_ip"),
+            "destination_port": destination_port,
+            "flags": match.group("flags"),
+            "event": event,
+        })
     return events
 
 
@@ -67,19 +81,35 @@ def classify_sequence(events):
 
 
 def classify_flows(events):
-    """Group events by endpoint pair and classify each independent TCP flow."""
-    grouped = {}
+    """Separate candidate flows; every SYN starts a new evidence sequence."""
+    flows = []
+    active = {}
     for event in events:
         flow_key = tuple(sorted((event["source"], event["destination"])))
-        grouped.setdefault(flow_key, []).append(event)
-    return [
-        {
-            "endpoints": list(endpoints),
-            "classification": classify_sequence(flow_events),
-            "events": flow_events,
-        }
-        for endpoints, flow_events in grouped.items()
-    ]
+        if event["event"] == "SYN":
+            flow = {
+                "endpoints": list(flow_key),
+                "initiator": event["source"],
+                "responder": event["destination"],
+                "events": [event],
+            }
+            flows.append(flow)
+            active[flow_key] = flow
+        else:
+            flow = active.get(flow_key)
+            if flow is None:
+                flow = {
+                    "endpoints": list(flow_key),
+                    "initiator": None,
+                    "responder": None,
+                    "events": [],
+                }
+                flows.append(flow)
+                active[flow_key] = flow
+            flow["events"].append(event)
+    for flow in flows:
+        flow["classification"] = classify_sequence(flow["events"])
+    return flows
 
 
 def summarize_flows(flows):
@@ -102,8 +132,11 @@ def main(argv=None):
     parser.add_argument("--expect-handshakes", type=non_negative)
     parser.add_argument("--expect-refusals", type=non_negative)
     args = parser.parse_args(argv)
-    with open(args.path, encoding="utf-8") as stream:
-        events = parse_tcpdump(stream.read())
+    try:
+        with open(args.path, encoding="utf-8") as stream:
+            events = parse_tcpdump(stream.read())
+    except ValueError as error:
+        parser.error(str(error))
     flows = classify_flows(events)
     summary = summarize_flows(flows)
     print(json.dumps({"summary": summary, "flows": flows}, indent=2))

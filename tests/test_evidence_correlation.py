@@ -13,6 +13,20 @@ def observation(phase, attempt, source_port, outcome, errno_name=None):
     }
 
 
+def flow(source_port, destination_port, classification, reverse=False):
+    source = f"127.0.0.1.{source_port}"
+    destination = f"127.0.0.1.{destination_port}"
+    if reverse:
+        source, destination = destination, source
+    return {
+        "endpoints": sorted((source, destination)),
+        "initiator": source,
+        "responder": destination,
+        "classification": classification,
+        "events": [],
+    }
+
+
 class EvidenceCorrelationTests(unittest.TestCase):
     def setUp(self):
         self.report = {
@@ -23,40 +37,53 @@ class EvidenceCorrelationTests(unittest.TestCase):
             },
         }
         self.flows = [
-            {"endpoints": ["127.0.0.1.45000", "127.0.0.1.51000"], "classification": "handshake"},
-            {"endpoints": ["127.0.0.1.45000", "127.0.0.1.51001"], "classification": "refusal"},
+            flow(51000, 45000, "handshake"),
+            flow(51001, 45000, "refusal"),
         ]
 
-    def test_matches_socket_observations_by_source_port(self):
+    def test_exact_unique_match(self):
         result = correlate(self.report, self.flows)
-        self.assertEqual(result["observation_count"], 2)
         self.assertEqual(result["matched_count"], 2)
         self.assertEqual(result["unmatched_count"], 0)
+        self.assertEqual(result["status_counts"]["matched"], 2)
 
-    def test_missing_flow_does_not_count_as_evidence(self):
+    def test_same_source_port_with_other_destination_is_not_selected(self):
+        result = correlate(self.report, [flow(51000, 45001, "handshake")] + self.flows)
+        self.assertEqual(result["correlations"][0]["status"], "matched")
+        self.assertEqual(result["unused_flow_count"], 1)
+
+    def test_duplicate_directional_flow_is_ambiguous(self):
+        result = correlate(self.report, [self.flows[0], dict(self.flows[0]), self.flows[1]])
+        self.assertEqual(result["correlations"][0]["status"], "ambiguous")
+        self.assertEqual(result["status_counts"]["ambiguous"], 1)
+
+    def test_wrong_packet_direction_does_not_match(self):
+        result = correlate(self.report, [flow(51000, 45000, "handshake", reverse=True), self.flows[1]])
+        self.assertEqual(result["correlations"][0]["status"], "missing")
+
+    def test_missing_flow_remains_unverified(self):
         result = correlate(self.report, self.flows[:1])
-        self.assertEqual(result["matched_count"], 1)
-        self.assertEqual(result["unmatched_count"], 1)
+        self.assertEqual(result["correlations"][1]["status"], "missing")
         self.assertIsNone(result["correlations"][1]["observed_packet_classification"])
 
-    def test_wrong_packet_classification_does_not_match(self):
-        self.flows[1]["classification"] = "handshake"
+    def test_classification_conflict_is_mismatched(self):
+        result = correlate(self.report, [self.flows[0], flow(51001, 45000, "handshake")])
+        self.assertEqual(result["correlations"][1]["status"], "mismatched")
+
+    def test_one_packet_flow_is_not_consumed_twice(self):
+        self.report["observations"]["listening"].append(
+            observation("listening", 2, 51000, "connected")
+        )
         result = correlate(self.report, self.flows)
-        self.assertFalse(result["correlations"][1]["matched"])
+        self.assertEqual(
+            [item["status"] for item in result["correlations"][:2]],
+            ["matched", "ambiguous"],
+        )
 
     def test_rejects_non_loopback_report(self):
         self.report["parameters"]["target"] = "192.0.2.1"
         with self.assertRaisesRegex(ValueError, "loopback"):
             correlate(self.report, self.flows)
-
-    def test_rejects_reused_source_port(self):
-        self.report["observations"]["closed"][0]["source_port"] = 51000
-        with self.assertRaisesRegex(ValueError, "reused source_port"):
-            correlate(self.report, self.flows)
-
-    def test_rejects_duplicate_packet_flows(self):
-        with self.assertRaisesRegex(ValueError, "duplicate flows"):
-            correlate(self.report, self.flows + [dict(self.flows[0])])
 
 
 if __name__ == "__main__":
