@@ -10,17 +10,19 @@ PACKET_RE = re.compile(
     r"(?P<dst_ip>127\.0\.0\.1)\.(?P<dst_port>\d+):.*?Flags \[(?P<flags>[^]]+)\]"
 )
 
+SUPPORTED_FLAGS = {
+    "S": "SYN",
+    "S.": "SYN-ACK",
+    ".": "ACK",
+    "F": "FIN",
+    "F.": "FIN",
+    "R": "RST",
+    "R.": "RST-ACK",
+}
+
 
 def classify_flags(flags):
-    if "R" in flags:
-        return "RST-ACK" if "." in flags else "RST"
-    if "S" in flags:
-        return "SYN-ACK" if "." in flags else "SYN"
-    if "F" in flags:
-        return "FIN"
-    if flags == ".":
-        return "ACK"
-    return None
+    return SUPPORTED_FLAGS.get(flags)
 
 
 def parse_tcpdump(text):
