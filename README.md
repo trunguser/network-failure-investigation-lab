@@ -70,6 +70,12 @@ Each observation receives one status:
 The command exits non-zero unless every observation is `matched`. It accepts only reports targeting
 `127.0.0.1`. Malformed packet-like lines fail closed without echoing their raw contents.
 
+Before matching, the correlator validates the application report fields it relies on: experiment,
+loopback parameters, positive finite timeout, attempts per phase, sequential attempt indexes,
+phase membership, source port, finite elapsed time, outcome, and errno consistency. Missing or
+unexpected observation fields are rejected instead of being interpreted. The descriptive summary
+objects are not correlation evidence and are not used to select packet flows.
+
 The fixtures verify parser behavior; they are illustrative inputs, not a claim that a new packet
 capture was run. See [socket-to-packet correlation](docs/socket-to-packet-correlation.md) for the
 evidence table and interpretation boundary.

@@ -2,8 +2,76 @@
 
 import argparse
 import json
+import math
 
 from packet_evidence import classify_flows, parse_tcpdump
+
+
+REPORT_KEYS = {"experiment", "parameters", "listening", "closed", "observations"}
+PARAMETER_KEYS = {"target", "port", "attempts_per_phase", "timeout_seconds"}
+OBSERVATION_KEYS = {
+    "phase",
+    "attempt_index",
+    "source_port",
+    "outcome",
+    "errno_number",
+    "errno_name",
+    "elapsed_ms",
+}
+
+
+def validate_socket_report(report):
+    if not isinstance(report, dict) or set(report) != REPORT_KEYS:
+        raise ValueError("socket report has an unsupported top-level schema")
+    if report["experiment"] != "tcp-loopback-open-vs-closed":
+        raise ValueError("socket report has an unsupported experiment")
+    parameters = report["parameters"]
+    if not isinstance(parameters, dict) or set(parameters) != PARAMETER_KEYS:
+        raise ValueError("socket report has an unsupported parameter schema")
+    if parameters["target"] != "127.0.0.1":
+        raise ValueError("correlation accepts loopback socket reports only")
+    if type(parameters["port"]) is not int or not 1 <= parameters["port"] <= 65535:
+        raise ValueError("socket report must contain a valid destination port")
+    attempts = parameters["attempts_per_phase"]
+    if type(attempts) is not int or attempts < 1:
+        raise ValueError("socket report must contain a positive attempt count")
+    timeout = parameters["timeout_seconds"]
+    if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("socket report must contain a positive finite timeout")
+    if not isinstance(report["observations"], dict) or set(report["observations"]) != {"listening", "closed"}:
+        raise ValueError("socket report must contain listening and closed observations")
+    for phase in ("listening", "closed"):
+        observations = report["observations"][phase]
+        if not isinstance(observations, list) or len(observations) != attempts:
+            raise ValueError(f"socket report {phase} observation count does not match parameters")
+        if [item.get("attempt_index") for item in observations if isinstance(item, dict)] != list(range(1, attempts + 1)):
+            raise ValueError(f"socket report {phase} attempt indexes are not sequential")
+        for observation in observations:
+            validate_observation(observation, phase)
+
+
+def validate_observation(observation, phase):
+    if not isinstance(observation, dict) or set(observation) != OBSERVATION_KEYS:
+        raise ValueError("socket observation has an unsupported schema")
+    if observation["phase"] != phase:
+        raise ValueError("observation phase does not match its report section")
+    if type(observation["attempt_index"]) is not int or observation["attempt_index"] < 1:
+        raise ValueError("socket observation has an invalid attempt index")
+    if type(observation["source_port"]) is not int or not 1 <= observation["source_port"] <= 65535:
+        raise ValueError("socket observation has an invalid source port")
+    elapsed = observation["elapsed_ms"]
+    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0:
+        raise ValueError("socket observation has an invalid elapsed time")
+    if observation["outcome"] == "connected":
+        if observation["errno_number"] is not None or observation["errno_name"] is not None:
+            raise ValueError("connected observation cannot contain errno")
+    elif observation["outcome"] == "error":
+        if type(observation["errno_number"]) is not int or observation["errno_number"] <= 0:
+            raise ValueError("error observation requires a positive errno number")
+        if not isinstance(observation["errno_name"], str) or not observation["errno_name"]:
+            raise ValueError("error observation requires an errno name")
+    else:
+        raise ValueError("socket observation has an unsupported outcome")
 
 
 def expected_classification(observation):
@@ -15,11 +83,8 @@ def expected_classification(observation):
 
 
 def correlate(report, flows):
-    if report["parameters"].get("target") != "127.0.0.1":
-        raise ValueError("correlation accepts loopback socket reports only")
+    validate_socket_report(report)
     destination_port = report["parameters"]["port"]
-    if type(destination_port) is not int or not 1 <= destination_port <= 65535:
-        raise ValueError("socket report must contain a valid destination port")
     destination = f"127.0.0.1.{destination_port}"
     flows_by_identity = {}
     for flow_index, flow in enumerate(flows):
@@ -38,10 +103,6 @@ def correlate(report, flows):
     ]
     consumed = set()
     for phase, observation in observations:
-        if observation.get("phase") != phase:
-            raise ValueError("observation phase does not match its report section")
-        if type(observation.get("source_port")) is not int or not 1 <= observation["source_port"] <= 65535:
-            raise ValueError("each observation must contain a valid source_port")
         source = f"127.0.0.1.{observation['source_port']}"
         candidates = flows_by_identity.get((source, destination), [])
         expected = expected_classification(observation)
