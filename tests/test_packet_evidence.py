@@ -57,6 +57,34 @@ class PacketEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
             parse_tcpdump(raw)
 
+    def test_invalid_tcpdump_timestamp_is_rejected(self):
+        raw = "25:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
+        with self.assertRaisesRegex(ValueError, "invalid tcpdump timestamp at line 1"):
+            parse_tcpdump(raw)
+
+    def test_timestamp_format_cannot_change_inside_capture(self):
+        raw = "\n".join((
+            "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]",
+            "2026-12-07 12:00:00 IP 127.0.0.1.45000 > 127.0.0.1.51000: Flags [S.]",
+        ))
+        with self.assertRaisesRegex(ValueError, "inconsistent tcpdump timestamp format at line 2"):
+            parse_tcpdump(raw)
+
+    def test_reordered_packet_timestamps_are_rejected(self):
+        raw = "\n".join((
+            "12:00:00.000002 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]",
+            "12:00:00.000001 IP 127.0.0.1.45000 > 127.0.0.1.51000: Flags [S.]",
+        ))
+        with self.assertRaisesRegex(ValueError, "non-monotonic tcpdump timestamp at line 2"):
+            parse_tcpdump(raw)
+
+    def test_equal_packet_timestamps_preserve_capture_order(self):
+        raw = "\n".join((
+            "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]",
+            "12:00:00 IP 127.0.0.1.45000 > 127.0.0.1.51000: Flags [S.]",
+        ))
+        self.assertEqual([event["event"] for event in parse_tcpdump(raw)], ["SYN", "SYN-ACK"])
+
     def test_ignores_non_tcpdump_lines(self):
         self.assertEqual(parse_tcpdump("tcpdump: listening on lo0\nARP, Request who-has 127.0.0.1"), [])
 
@@ -81,7 +109,8 @@ class PacketEvidenceTests(unittest.TestCase):
 
     def test_reused_tuple_creates_distinct_candidate_flows(self):
         fixture = (FIXTURES / "listening.txt").read_text()
-        flows = classify_flows(parse_tcpdump(fixture + fixture))
+        later_fixture = fixture.replace("12:00:00", "12:00:01")
+        flows = classify_flows(parse_tcpdump(fixture + later_fixture))
         self.assertEqual(len(flows), 2)
         self.assertEqual([flow["classification"] for flow in flows], ["handshake", "handshake"])
 

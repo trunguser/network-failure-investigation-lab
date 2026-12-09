@@ -50,7 +50,8 @@ reported as `unclassified`. Flag tokens are matched exactly against `S`, `S.`, `
 and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
 downgraded to a supported event. Packet records must occupy the complete input line and begin with
 the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
-accepted as capture evidence.
+accepted as capture evidence. Timestamps must be valid, use one format throughout the input, and be
+non-decreasing because packet sequence classification relies on capture order.
 
 For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
 them by directional flow identity:
