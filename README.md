@@ -13,6 +13,9 @@ which TCP flags explain those outcomes, and which causes remain unproven?
 - IPv4 loopback only; the target is fixed at `127.0.0.1`.
 - The listener uses an OS-selected port unless `--port` supplies a controlled local port.
 - The listening phase is followed by a closed phase on the same port.
+- Attempts are limited to 1–100 per phase and the per-connect timeout must be finite, positive, and
+  no greater than 10 seconds. These bounds prevent an accidental unbounded local experiment; they
+  do not make the sample a benchmark.
 - Each observation records phase, attempt index, source port, outcome, numeric and symbolic errno,
   and elapsed time.
 - Timing statistics are separated by outcome so failed connections are never reported as successful latency.

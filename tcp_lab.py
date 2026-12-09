@@ -1,12 +1,28 @@
 import argparse
 import errno
 import json
+import math
 import socket
 import statistics
 import time
 
 
 HOST = "127.0.0.1"
+MAX_ATTEMPTS = 100
+MAX_TIMEOUT_SECONDS = 10.0
+
+
+def validate_parameters(attempts, timeout, port):
+    if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
+        raise ValueError("invalid experiment parameters")
+    if (
+        type(timeout) not in (int, float)
+        or not math.isfinite(timeout)
+        or not 0 < timeout <= MAX_TIMEOUT_SECONDS
+    ):
+        raise ValueError("invalid experiment parameters")
+    if type(port) is not int or not 0 <= port <= 65535:
+        raise ValueError("invalid experiment parameters")
 
 
 def probe(port, timeout, phase, attempt_index):
@@ -32,8 +48,7 @@ def probe(port, timeout, phase, attempt_index):
 
 
 def run(attempts, timeout, port=0):
-    if attempts < 1 or timeout <= 0 or not 0 <= port <= 65535:
-        raise ValueError("invalid experiment parameters")
+    validate_parameters(attempts, timeout, port)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind((HOST, port))
         selected_port = listener.getsockname()[1]

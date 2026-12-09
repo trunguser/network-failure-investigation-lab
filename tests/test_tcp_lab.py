@@ -2,7 +2,7 @@ import unittest
 import subprocess
 import sys
 
-from tcp_lab import run, summarize
+from tcp_lab import MAX_ATTEMPTS, MAX_TIMEOUT_SECONDS, run, summarize, validate_parameters
 
 
 class LoopbackExperimentTests(unittest.TestCase):
@@ -31,7 +31,14 @@ class LoopbackExperimentTests(unittest.TestCase):
         self.assertEqual(summary["timing_by_outcome"]["connected"]["maximum_ms"], 3.0)
 
     def test_invalid_cli_parameters_are_rejected(self):
-        for option, value in (("--attempts", "0"), ("--timeout", "0"), ("--port", "65536")):
+        for option, value in (
+            ("--attempts", "0"),
+            ("--attempts", str(MAX_ATTEMPTS + 1)),
+            ("--timeout", "0"),
+            ("--timeout", str(MAX_TIMEOUT_SECONDS + 0.1)),
+            ("--timeout", "nan"),
+            ("--port", "65536"),
+        ):
             with self.subTest(option=option, value=value):
                 completed = subprocess.run(
                     [sys.executable, "tcp_lab.py", option, value],
@@ -47,6 +54,25 @@ class LoopbackExperimentTests(unittest.TestCase):
             with self.subTest(attempts=attempts, timeout=timeout, port=port):
                 with self.assertRaises(ValueError):
                     run(attempts, timeout, port)
+
+    def test_parameter_ceiling_is_explicit(self):
+        validate_parameters(MAX_ATTEMPTS, MAX_TIMEOUT_SECONDS, 65535)
+        with self.assertRaises(ValueError):
+            validate_parameters(MAX_ATTEMPTS + 1, 1.0, 0)
+        with self.assertRaises(ValueError):
+            validate_parameters(1, MAX_TIMEOUT_SECONDS + 0.1, 0)
+
+    def test_non_finite_timeout_is_rejected_before_socket_use(self):
+        for timeout in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    validate_parameters(1, timeout, 0)
+
+    def test_boolean_parameters_are_not_treated_as_integers(self):
+        for attempts, timeout, port in ((True, 1.0, 0), (1, True, 0), (1, 1.0, False)):
+            with self.subTest(attempts=attempts, timeout=timeout, port=port):
+                with self.assertRaises(ValueError):
+                    validate_parameters(attempts, timeout, port)
 
 
 if __name__ == "__main__":
