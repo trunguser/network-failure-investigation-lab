@@ -37,6 +37,26 @@ class PacketEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported TCP flags at line 1"):
             parse_tcpdump(raw)
 
+    def test_packet_record_embedded_in_prose_is_rejected(self):
+        raw = "note: 12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
+        with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
+            parse_tcpdump(raw)
+
+    def test_raw_tcpdump_suffix_is_accepted_without_becoming_evidence(self):
+        raw = (
+            "2026-12-07 09:28:58.518361 IP "
+            "127.0.0.1.51000 > 127.0.0.1.45000: "
+            "Flags [S], seq 42, win 65535, length 0"
+        )
+        event = parse_tcpdump(raw)[0]
+        self.assertEqual(event["event"], "SYN")
+        self.assertNotIn("seq", event)
+
+    def test_packet_like_line_without_tcpdump_ip_marker_is_rejected(self):
+        raw = "12:00:00 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
+        with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
+            parse_tcpdump(raw)
+
     def test_ignores_non_tcpdump_lines(self):
         self.assertEqual(parse_tcpdump("tcpdump: listening on lo0\nARP, Request who-has 127.0.0.1"), [])
 

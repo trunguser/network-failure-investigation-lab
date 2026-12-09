@@ -108,6 +108,11 @@ and adds per-status counts, directional endpoint fields, unused-flow count, and 
 Flow output now separates reused tuples and includes initiator/responder fields; consumers of the
 earlier flow schema must account for this.
 
+Accepted packet records are anchored to one complete tcpdump line with a time-of-day or full-date
+timestamp followed by `IP`. The parser can ignore tcpdump fields after the flag token, but it does
+not extract them or treat a packet-shaped substring embedded in prose as evidence. This validates
+the narrow text format, not the provenance or authenticity of the capture.
+
 The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;
 indexes must be sequential; phase labels must match their containing section; elapsed values must be

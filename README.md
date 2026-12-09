@@ -48,7 +48,9 @@ The command exits non-zero when a count differs. A handshake is accepted only wh
 also matches client `SYN`, server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is
 reported as `unclassified`. Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
 and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
-downgraded to a supported event.
+downgraded to a supported event. Packet records must occupy the complete input line and begin with
+the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
+accepted as capture evidence.
 
 For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
 them by directional flow identity:
