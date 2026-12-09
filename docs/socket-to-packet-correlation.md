@@ -113,6 +113,12 @@ timestamp followed by `IP`. The parser can ignore tcpdump fields after the flag 
 not extract them or treat a packet-shaped substring embedded in prose as evidence. This validates
 the narrow text format, not the provenance or authenticity of the capture.
 
+Within one input, timestamps must use either the time-of-day form or the full-date form consistently
+and must be non-decreasing. Equal timestamps remain valid because capture resolution can be coarser
+than packet arrival order. A backward timestamp fails closed instead of allowing pasted or reordered
+records to create a sequence whose textual order conflicts with its capture time. This check does
+not align packet time with the application's monotonic clock.
+
 The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;
 indexes must be sequential; phase labels must match their containing section; elapsed values must be

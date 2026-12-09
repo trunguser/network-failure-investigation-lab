@@ -3,10 +3,11 @@
 import argparse
 import json
 import re
+from datetime import datetime, time
 
 
 PACKET_RE = re.compile(
-    r"^(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+IP\s+"
+    r"^(?P<timestamp>(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+IP\s+"
     r"(?P<src_ip>127\.0\.0\.1)\.(?P<src_port>\d+)\s+>\s+"
     r"(?P<dst_ip>127\.0\.0\.1)\.(?P<dst_port>\d+):.*?Flags \[(?P<flags>[^]]+)\]"
     r"(?:,.*)?$"
@@ -27,14 +28,32 @@ def classify_flags(flags):
     return SUPPORTED_FLAGS.get(flags)
 
 
+def parse_timestamp(value, line_number):
+    try:
+        if " " in value:
+            return "full-date", datetime.fromisoformat(value)
+        return "time-of-day", time.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f"invalid tcpdump timestamp at line {line_number}") from error
+
+
 def parse_tcpdump(text):
     events = []
+    timestamp_kind = None
+    previous_timestamp = None
     for line_number, line in enumerate(text.splitlines(), start=1):
         match = PACKET_RE.fullmatch(line)
         if not match:
             if "Flags [" in line or ("127.0.0.1" in line and " > " in line):
                 raise ValueError(f"malformed TCP packet evidence at line {line_number}")
             continue
+        current_kind, current_timestamp = parse_timestamp(match.group("timestamp"), line_number)
+        if timestamp_kind is not None and current_kind != timestamp_kind:
+            raise ValueError(f"inconsistent tcpdump timestamp format at line {line_number}")
+        if previous_timestamp is not None and current_timestamp < previous_timestamp:
+            raise ValueError(f"non-monotonic tcpdump timestamp at line {line_number}")
+        timestamp_kind = current_kind
+        previous_timestamp = current_timestamp
         source_port = int(match.group("src_port"))
         destination_port = int(match.group("dst_port"))
         if not 1 <= source_port <= 65535 or not 1 <= destination_port <= 65535:
