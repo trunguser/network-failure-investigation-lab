@@ -6,8 +6,10 @@ import re
 
 
 PACKET_RE = re.compile(
+    r"^(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+IP\s+"
     r"(?P<src_ip>127\.0\.0\.1)\.(?P<src_port>\d+)\s+>\s+"
     r"(?P<dst_ip>127\.0\.0\.1)\.(?P<dst_port>\d+):.*?Flags \[(?P<flags>[^]]+)\]"
+    r"(?:,.*)?$"
 )
 
 SUPPORTED_FLAGS = {
@@ -28,7 +30,7 @@ def classify_flags(flags):
 def parse_tcpdump(text):
     events = []
     for line_number, line in enumerate(text.splitlines(), start=1):
-        match = PACKET_RE.search(line)
+        match = PACKET_RE.fullmatch(line)
         if not match:
             if "Flags [" in line or ("127.0.0.1" in line and " > " in line):
                 raise ValueError(f"malformed TCP packet evidence at line {line_number}")
