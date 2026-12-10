@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 
+from evidence_io import read_evidence_text
 from packet_evidence import classify_flows, parse_tcpdump
 
 
@@ -156,10 +157,10 @@ def main(argv=None):
     parser.add_argument("tcpdump_text")
     args = parser.parse_args(argv)
     try:
-        with open(args.socket_json, encoding="utf-8") as stream:
-            report = json.load(stream)
-        with open(args.tcpdump_text, encoding="utf-8") as stream:
-            flows = classify_flows(parse_tcpdump(stream.read()))
+        report = json.loads(read_evidence_text(args.socket_json, "socket report"))
+        flows = classify_flows(
+            parse_tcpdump(read_evidence_text(args.tcpdump_text, "packet evidence"))
+        )
         result = correlate(report, flows)
     except (json.JSONDecodeError, ValueError) as error:
         parser.error(f"invalid evidence input: {error}")

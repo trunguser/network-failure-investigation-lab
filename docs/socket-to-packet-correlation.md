@@ -129,6 +129,9 @@ This strict validation means older or independently edited socket JSON can be re
 contains some familiar fields. Generate a fresh report with the current `tcp_lab.py` rather than
 adding guessed defaults. Validation establishes structural consistency only; it does not prove that
 the report and capture came from the same execution.
+Both evidence files are bounded to 256 KiB and decoded as strict UTF-8 before their schema-specific
+parsers run. This resource boundary prevents an accidentally large local file from being loaded in
+full and keeps decoding failures separate from packet or socket conclusions.
 Earlier supplied socket JSON did not contain source ports, so this exact join applies only to new
 runs. The older evidence remains correlated by run order and distinct packet flows, as documented
 above.
