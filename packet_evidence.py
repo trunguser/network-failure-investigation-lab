@@ -5,6 +5,8 @@ import json
 import re
 from datetime import datetime, time
 
+from evidence_io import read_evidence_text
+
 
 PACKET_RE = re.compile(
     r"^(?P<timestamp>(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+IP\s+"
@@ -156,8 +158,7 @@ def main(argv=None):
     parser.add_argument("--expect-refusals", type=non_negative)
     args = parser.parse_args(argv)
     try:
-        with open(args.path, encoding="utf-8") as stream:
-            events = parse_tcpdump(stream.read())
+        events = parse_tcpdump(read_evidence_text(args.path, "packet evidence"))
     except ValueError as error:
         parser.error(str(error))
     flows = classify_flows(events)
