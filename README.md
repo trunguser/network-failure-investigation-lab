@@ -92,7 +92,9 @@ Before matching, the correlator validates the application report fields it relie
 loopback parameters, positive finite timeout, attempts per phase, sequential attempt indexes,
 phase membership, source port, finite elapsed time, outcome, and errno consistency. Missing or
 unexpected observation fields are rejected instead of being interpreted. The descriptive summary
-objects are not correlation evidence and are not used to select packet flows.
+objects are not used to select packet flows, but each must exactly match the summary recomputed from
+its validated observations. This prevents edited counts, errno distributions, or timing statistics
+from accompanying an otherwise valid evidence join.
 
 The fixtures verify parser behavior; they are illustrative inputs, not a claim that a new packet
 capture was run. See [socket-to-packet correlation](docs/socket-to-packet-correlation.md) for the

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from evidence_correlation import correlate
+from tcp_lab import summarize
 
 
 def observation(phase, attempt, source_port, outcome, errno_name=None):
@@ -55,6 +56,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
             flow(51000, 45000, "handshake"),
             flow(51001, 45000, "refusal"),
         ]
+        for phase in ("listening", "closed"):
+            self.report[phase] = summarize(self.report["observations"][phase])
 
     def test_exact_unique_match(self):
         result = correlate(self.report, self.flows)
@@ -97,6 +100,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
             observation("closed", 2, 51002, "error", "ECONNREFUSED")
         )
         self.report["parameters"]["attempts_per_phase"] = 2
+        for phase in ("listening", "closed"):
+            self.report[phase] = summarize(self.report["observations"][phase])
         result = correlate(self.report, self.flows)
         self.assertEqual(
             [item["status"] for item in result["correlations"][:2]],
@@ -144,6 +149,36 @@ class EvidenceCorrelationTests(unittest.TestCase):
         report["observations"]["listening"][0]["hostname"] = "not-allowed"
         with self.assertRaisesRegex(ValueError, "unsupported schema"):
             correlate(report, self.flows)
+
+    def test_rejects_summary_that_disagrees_with_observations(self):
+        mutations = (
+            ("listening", "success_count", 0),
+            ("closed", "errno_distribution", {}),
+            (
+                "listening",
+                "timing_by_outcome",
+                {
+                    "connected": {
+                        "sample_count": 1,
+                        "median_ms": 9.9,
+                        "minimum_ms": 9.9,
+                        "maximum_ms": 9.9,
+                    },
+                    "error": {
+                        "sample_count": 0,
+                        "median_ms": None,
+                        "minimum_ms": None,
+                        "maximum_ms": None,
+                    },
+                },
+            ),
+        )
+        for phase, field, value in mutations:
+            with self.subTest(phase=phase, field=field):
+                report = deepcopy(self.report)
+                report[phase][field] = value
+                with self.assertRaisesRegex(ValueError, "summary"):
+                    correlate(report, self.flows)
 
     def test_cli_rejects_unused_packet_flow(self):
         packet_text = "\n".join((

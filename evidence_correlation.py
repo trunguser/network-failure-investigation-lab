@@ -6,6 +6,7 @@ import math
 
 from evidence_io import read_evidence_text
 from packet_evidence import classify_flows, parse_tcpdump
+from tcp_lab import summarize
 
 
 REPORT_KEYS = {"experiment", "parameters", "listening", "closed", "observations"}
@@ -49,6 +50,10 @@ def validate_socket_report(report):
             raise ValueError(f"socket report {phase} attempt indexes are not sequential")
         for observation in observations:
             validate_observation(observation, phase)
+        if report[phase] != summarize(observations):
+            raise ValueError(
+                f"socket report {phase} summary does not match observations"
+            )
 
 
 def validate_observation(observation, phase):
