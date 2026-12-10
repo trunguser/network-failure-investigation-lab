@@ -4,6 +4,7 @@ import json
 import math
 import socket
 import statistics
+import threading
 import time
 
 
@@ -45,6 +46,98 @@ def probe(port, timeout, phase, attempt_index):
     result["attempt_index"] = attempt_index
     result["elapsed_ms"] = round((time.perf_counter_ns() - started) / 1_000_000, 3)
     return result
+
+
+def probe_response(port, timeout, attempt_index):
+    started = time.perf_counter_ns()
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.bind((HOST, 0))
+        source_port = client.getsockname()[1]
+        connect_started = time.perf_counter_ns()
+        try:
+            client.connect((HOST, port))
+        except OSError as error:
+            return {
+                "attempt_index": attempt_index,
+                "source_port": source_port,
+                "connect_outcome": "error",
+                "connect_errno_number": error.errno,
+                "connect_errno_name": errno.errorcode.get(error.errno, "UNKNOWN"),
+                "response_outcome": "not_attempted",
+                "response_bytes": 0,
+                "connect_elapsed_ms": round((time.perf_counter_ns() - connect_started) / 1_000_000, 3),
+                "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000, 3),
+            }
+
+        connect_elapsed_ms = round((time.perf_counter_ns() - connect_started) / 1_000_000, 3)
+        try:
+            response = client.recv(1)
+            response_outcome = "received" if response else "closed"
+        except TimeoutError:
+            response = b""
+            response_outcome = "timeout"
+
+    return {
+        "attempt_index": attempt_index,
+        "source_port": source_port,
+        "connect_outcome": "connected",
+        "connect_errno_number": None,
+        "connect_errno_name": None,
+        "response_outcome": response_outcome,
+        "response_bytes": len(response),
+        "connect_elapsed_ms": connect_elapsed_ms,
+        "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000, 3),
+    }
+
+
+def run_response_timeout(attempts, timeout, port=0):
+    validate_parameters(attempts, timeout, port)
+    stop_server = threading.Event()
+    server_errors = []
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind((HOST, port))
+        selected_port = listener.getsockname()[1]
+        listener.listen(attempts)
+        listener.settimeout(0.1)
+
+        def accept_without_responding():
+            connections = []
+            try:
+                while len(connections) < attempts and not stop_server.is_set():
+                    try:
+                        connection, _ = listener.accept()
+                    except TimeoutError:
+                        continue
+                    connections.append(connection)
+                stop_server.wait()
+            except OSError as error:
+                if not stop_server.is_set():
+                    server_errors.append(error)
+            finally:
+                for connection in connections:
+                    connection.close()
+
+        server = threading.Thread(target=accept_without_responding, daemon=True)
+        server.start()
+        try:
+            observations = [
+                probe_response(selected_port, timeout, index) for index in range(1, attempts + 1)
+            ]
+        finally:
+            stop_server.set()
+            server.join(timeout=1.0)
+
+    if server.is_alive() or server_errors:
+        raise RuntimeError("loopback response server did not stop cleanly")
+    return {
+        "target": HOST,
+        "port": selected_port,
+        "attempts": attempts,
+        "timeout_seconds": timeout,
+        "observations": observations,
+    }
 
 
 def run(attempts, timeout, port=0):
@@ -96,11 +189,35 @@ def summarize(records):
 
 def main():
     parser = argparse.ArgumentParser(description="Investigate TCP connect outcomes on loopback")
+    parser.add_argument(
+        "--experiment",
+        choices=("connect", "response-timeout"),
+        default="connect",
+    )
     parser.add_argument("--attempts", type=int, default=8)
     parser.add_argument("--timeout", type=float, default=1.0)
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
     try:
+        if args.experiment == "response-timeout":
+            result = run_response_timeout(args.attempts, args.timeout, args.port)
+            report = {
+                "experiment": "tcp-loopback-application-response-timeout",
+                "parameters": {key: result[key] for key in ("target", "port", "attempts", "timeout_seconds")},
+                "connect_success_count": sum(
+                    item["connect_outcome"] == "connected" for item in result["observations"]
+                ),
+                "response_timeout_count": sum(
+                    item["response_outcome"] == "timeout" for item in result["observations"]
+                ),
+                "observations": result["observations"],
+            }
+            print(json.dumps(report, indent=2))
+            if report["connect_success_count"] != args.attempts:
+                raise SystemExit("Connect phase differed from the hypothesis; inspect observations")
+            if report["response_timeout_count"] != args.attempts:
+                raise SystemExit("Response phase differed from the hypothesis; inspect observations")
+            return
         result = run(args.attempts, args.timeout, args.port)
     except ValueError as error:
         parser.error(str(error))

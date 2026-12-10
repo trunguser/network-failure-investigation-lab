@@ -26,6 +26,17 @@ Run the socket experiment:
 python3 tcp_lab.py --attempts 8
 ```
 
+To isolate a later application-layer deadline from TCP connection setup, run a loopback server that
+accepts each connection but deliberately sends no bytes:
+
+```bash
+python3 tcp_lab.py --experiment response-timeout --attempts 3 --timeout 0.1
+```
+
+That experiment records `connect_outcome` and `response_outcome` separately. Its expected result is
+a successful TCP connection followed by an application response timeout. It does not simulate packet
+loss or identify why a real service failed to respond.
+
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the
 outcome in this lab, but the sample is too small and uncontrolled for benchmarking.
@@ -134,6 +145,8 @@ python3 -m unittest discover -s tests -v
 ## Verified interpretation
 
 - A successful `connect()` is consistent with a completed `SYN` → `SYN-ACK` → `ACK` handshake.
+- A completed connection does not establish that the application will return response bytes before
+  its deadline; connection and response outcomes must be measured separately.
 - On loopback, `ECONNREFUSED` from a closed port is commonly consistent with `SYN` → `RST` or `RST-ACK`.
 - A single errno is an application-visible outcome; it does not prove firewall, routing, packet-loss,
   or Wi-Fi failure.

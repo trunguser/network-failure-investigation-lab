@@ -2,10 +2,21 @@ import unittest
 import subprocess
 import sys
 
+import tcp_lab
 from tcp_lab import MAX_ATTEMPTS, MAX_TIMEOUT_SECONDS, run, summarize, validate_parameters
 
 
 class LoopbackExperimentTests(unittest.TestCase):
+    def test_connected_socket_can_time_out_waiting_for_application_response(self):
+        result = tcp_lab.run_response_timeout(attempts=2, timeout=0.05)
+
+        self.assertEqual(result["target"], "127.0.0.1")
+        self.assertEqual(len(result["observations"]), 2)
+        for observation in result["observations"]:
+            self.assertEqual(observation["connect_outcome"], "connected")
+            self.assertEqual(observation["response_outcome"], "timeout")
+            self.assertEqual(observation["response_bytes"], 0)
+
     def test_open_and_closed_phases(self):
         result = run(attempts=3, timeout=1.0)
         self.assertEqual(result["target"], "127.0.0.1")
