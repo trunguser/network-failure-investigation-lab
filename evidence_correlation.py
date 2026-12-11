@@ -6,7 +6,12 @@ import math
 
 from evidence_io import read_evidence_text
 from packet_evidence import classify_flows, parse_tcpdump
-from tcp_lab import summarize
+from tcp_lab import (
+    MAX_ATTEMPTS,
+    MAX_RESPONSE_EXPERIMENT_SECONDS,
+    MAX_TIMEOUT_SECONDS,
+    summarize,
+)
 
 
 REPORT_KEYS = {"experiment", "parameters", "listening", "closed", "observations"}
@@ -111,11 +116,15 @@ def validate_connect_report(report):
     if type(parameters["port"]) is not int or not 1 <= parameters["port"] <= 65535:
         raise ValueError("socket report must contain a valid destination port")
     attempts = parameters["attempts_per_phase"]
-    if type(attempts) is not int or attempts < 1:
-        raise ValueError("socket report must contain a positive attempt count")
+    if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
+        raise ValueError("socket report attempt count is outside experiment bounds")
     timeout = parameters["timeout_seconds"]
-    if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError("socket report must contain a positive finite timeout")
+    if (
+        type(timeout) not in (int, float)
+        or not math.isfinite(timeout)
+        or not 0 < timeout <= MAX_TIMEOUT_SECONDS
+    ):
+        raise ValueError("socket report timeout is outside experiment bounds")
     if not isinstance(report["observations"], dict) or set(report["observations"]) != {"listening", "closed"}:
         raise ValueError("socket report must contain listening and closed observations")
     for phase in ("listening", "closed"):
@@ -146,11 +155,17 @@ def validate_response_report(report):
     if type(parameters["port"]) is not int or not 1 <= parameters["port"] <= 65535:
         raise ValueError("response report must contain a valid destination port")
     attempts = parameters["attempts"]
-    if type(attempts) is not int or attempts < 1:
-        raise ValueError("response report must contain a positive attempt count")
+    if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
+        raise ValueError("response report attempt count is outside experiment bounds")
     timeout = parameters["timeout_seconds"]
-    if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError("response report must contain a positive finite timeout")
+    if (
+        type(timeout) not in (int, float)
+        or not math.isfinite(timeout)
+        or not 0 < timeout <= MAX_TIMEOUT_SECONDS
+    ):
+        raise ValueError("response report timeout is outside experiment bounds")
+    if attempts * timeout > MAX_RESPONSE_EXPERIMENT_SECONDS:
+        raise ValueError("response report total wait is outside experiment bounds")
     observations = report["observations"]
     if not isinstance(observations, list) or len(observations) != attempts:
         raise ValueError("response observation count does not match parameters")

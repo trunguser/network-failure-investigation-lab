@@ -5,8 +5,13 @@ import sys
 import tempfile
 import unittest
 
-from evidence_correlation import correlate, load_socket_report
-from tcp_lab import summarize
+from evidence_correlation import correlate, load_socket_report, validate_socket_report
+from tcp_lab import (
+    MAX_ATTEMPTS,
+    MAX_RESPONSE_EXPERIMENT_SECONDS,
+    MAX_TIMEOUT_SECONDS,
+    summarize,
+)
 
 
 def observation(phase, attempt, source_port, outcome, errno_name=None):
@@ -132,6 +137,59 @@ class EvidenceCorrelationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "invalid aggregate counts"):
             correlate(report, [flow(51000, 45000, "handshake")])
+
+    def test_connect_report_rejects_parameters_outside_producer_bounds(self):
+        cases = (
+            ("attempts_per_phase", MAX_ATTEMPTS + 1, "attempt count"),
+            ("timeout_seconds", MAX_TIMEOUT_SECONDS + 0.1, "timeout"),
+        )
+        for parameter, value, message in cases:
+            with self.subTest(parameter=parameter):
+                report = deepcopy(self.report)
+                report["parameters"][parameter] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_socket_report(report)
+
+    def test_response_report_rejects_total_wait_outside_producer_bound(self):
+        report = self.response_report()
+        report["parameters"]["attempts"] = 2
+        report["parameters"]["timeout_seconds"] = (
+            MAX_RESPONSE_EXPERIMENT_SECONDS / 2 + 0.1
+        )
+        report["connect_success_count"] = 2
+        report["response_timeout_count"] = 2
+        report["observations"] = [
+            response_observation(1, 51000),
+            response_observation(2, 51001),
+        ]
+
+        with self.assertRaisesRegex(ValueError, "total wait"):
+            validate_socket_report(report)
+
+    def test_response_report_rejects_parameters_outside_producer_bounds(self):
+        cases = (
+            ("attempts", MAX_ATTEMPTS + 1, "attempt count"),
+            ("timeout_seconds", MAX_TIMEOUT_SECONDS + 0.1, "timeout"),
+        )
+        for parameter, value, message in cases:
+            with self.subTest(parameter=parameter):
+                report = self.response_report()
+                report["parameters"][parameter] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_socket_report(report)
+
+    def test_response_report_accepts_exact_total_wait_bound(self):
+        report = self.response_report()
+        report["parameters"]["attempts"] = 2
+        report["parameters"]["timeout_seconds"] = MAX_RESPONSE_EXPERIMENT_SECONDS / 2
+        report["connect_success_count"] = 2
+        report["response_timeout_count"] = 2
+        report["observations"] = [
+            response_observation(1, 51000),
+            response_observation(2, 51001),
+        ]
+
+        self.assertEqual(len(validate_socket_report(report)), 2)
 
     def test_response_report_rejects_response_bytes_on_timeout(self):
         item = response_observation(1, 51000)
