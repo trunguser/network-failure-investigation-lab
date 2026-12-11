@@ -123,7 +123,9 @@ The socket JSON is also treated as untrusted evidence input. Correlation require
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;
 indexes must be sequential; phase labels must match their containing section; elapsed values must be
 finite and non-negative; and outcome/errno fields must be internally consistent. The `listening` and
-`closed` summary objects remain descriptive output and are not used as correlation keys.
+`closed` summary objects are not correlation keys, but each must exactly equal a fresh summary of its
+phase observations. This rejects internally contradictory application evidence before packet
+matching.
 
 This strict validation means older or independently edited socket JSON can be rejected even when it
 contains some familiar fields. Generate a fresh report with the current `tcp_lab.py` rather than
@@ -132,6 +134,9 @@ the report and capture came from the same execution.
 Both evidence files are bounded to 256 KiB and decoded as strict UTF-8 before their schema-specific
 parsers run. This resource boundary prevents an accidentally large local file from being loaded in
 full and keeps decoding failures separate from packet or socket conclusions.
+Socket report decoding also rejects duplicate object keys and non-standard numeric constants. This
+prevents last-write-wins parsing from changing an observation's meaning, while excessive nesting is
+reported as invalid evidence rather than an internal traceback.
 Earlier supplied socket JSON did not contain source ports, so this exact join applies only to new
 runs. The older evidence remains correlated by run order and distinct packet flows, as documented
 above.
