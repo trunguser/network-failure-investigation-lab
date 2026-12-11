@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from evidence_correlation import correlate, load_socket_report
+from tcp_lab import summarize
 
 
 def observation(phase, attempt, source_port, outcome, errno_name=None):
@@ -55,6 +56,11 @@ class EvidenceCorrelationTests(unittest.TestCase):
             flow(51000, 45000, "handshake"),
             flow(51001, 45000, "refusal"),
         ]
+        self.refresh_summaries()
+
+    def refresh_summaries(self):
+        for phase in ("listening", "closed"):
+            self.report[phase] = summarize(self.report["observations"][phase])
 
     def test_exact_unique_match(self):
         result = correlate(self.report, self.flows)
@@ -97,6 +103,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
             observation("closed", 2, 51002, "error", "ECONNREFUSED")
         )
         self.report["parameters"]["attempts_per_phase"] = 2
+        self.refresh_summaries()
         result = correlate(self.report, self.flows)
         self.assertEqual(
             [item["status"] for item in result["correlations"][:2]],
@@ -144,6 +151,26 @@ class EvidenceCorrelationTests(unittest.TestCase):
         report["observations"]["listening"][0]["hostname"] = "not-allowed"
         with self.assertRaisesRegex(ValueError, "unsupported schema"):
             correlate(report, self.flows)
+
+    def test_rejects_summary_count_contradicting_observations(self):
+        self.report["listening"]["success_count"] = 0
+        with self.assertRaisesRegex(ValueError, "listening summary does not match"):
+            correlate(self.report, self.flows)
+
+    def test_rejects_summary_errno_contradicting_observations(self):
+        self.report["closed"]["errno_distribution"] = {}
+        with self.assertRaisesRegex(ValueError, "closed summary does not match"):
+            correlate(self.report, self.flows)
+
+    def test_rejects_summary_timing_contradicting_observations(self):
+        self.report["listening"]["timing_by_outcome"]["connected"]["median_ms"] = 99.0
+        with self.assertRaisesRegex(ValueError, "listening summary does not match"):
+            correlate(self.report, self.flows)
+
+    def test_rejects_incomplete_summary_schema(self):
+        del self.report["closed"]["timing_by_outcome"]
+        with self.assertRaisesRegex(ValueError, "closed summary does not match"):
+            correlate(self.report, self.flows)
 
     def test_strict_json_rejects_duplicate_keys(self):
         for document in (

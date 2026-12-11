@@ -72,6 +72,8 @@ Oversized, unreadable, or invalidly encoded evidence fails before JSON or packet
 messages identify the evidence class without echoing file contents.
 Socket report JSON also rejects duplicate object keys, `NaN`, infinity values, and excessive nesting
 instead of silently changing the evidence meaning or escaping as a traceback.
+The phase summaries are recomputed from their observations during correlation. A contradictory
+count, errno distribution, or timing statistic invalidates the report before packet matching.
 
 For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
 them by directional flow identity:

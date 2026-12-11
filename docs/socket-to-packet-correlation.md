@@ -123,7 +123,9 @@ The socket JSON is also treated as untrusted evidence input. Correlation require
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;
 indexes must be sequential; phase labels must match their containing section; elapsed values must be
 finite and non-negative; and outcome/errno fields must be internally consistent. The `listening` and
-`closed` summary objects remain descriptive output and are not used as correlation keys.
+`closed` summary objects are not correlation keys, but each must exactly equal a fresh summary of its
+phase observations. This rejects internally contradictory application evidence before packet
+matching.
 
 This strict validation means older or independently edited socket JSON can be rejected even when it
 contains some familiar fields. Generate a fresh report with the current `tcp_lab.py` rather than
