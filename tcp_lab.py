@@ -11,6 +11,7 @@ import time
 HOST = "127.0.0.1"
 MAX_ATTEMPTS = 100
 MAX_TIMEOUT_SECONDS = 10.0
+MAX_RESPONSE_EXPERIMENT_SECONDS = 10.0
 
 
 def validate_parameters(attempts, timeout, port):
@@ -93,6 +94,8 @@ def probe_response(port, timeout, attempt_index):
 
 def run_response_timeout(attempts, timeout, port=0):
     validate_parameters(attempts, timeout, port)
+    if attempts * timeout > MAX_RESPONSE_EXPERIMENT_SECONDS:
+        raise ValueError("invalid experiment parameters")
     stop_server = threading.Event()
     server_errors = []
 

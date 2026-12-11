@@ -35,7 +35,8 @@ python3 tcp_lab.py --experiment response-timeout --attempts 3 --timeout 0.1
 
 That experiment records `connect_outcome` and `response_outcome` separately. Its expected result is
 a successful TCP connection followed by an application response timeout. It does not simulate packet
-loss or identify why a real service failed to respond.
+loss or identify why a real service failed to respond. Because attempts run sequentially, their count
+multiplied by the timeout may not exceed 10 seconds; invalid combinations fail before socket setup.
 
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the

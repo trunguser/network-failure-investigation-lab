@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 import subprocess
 import sys
 
@@ -16,6 +17,23 @@ class LoopbackExperimentTests(unittest.TestCase):
             self.assertEqual(observation["connect_outcome"], "connected")
             self.assertEqual(observation["response_outcome"], "timeout")
             self.assertEqual(observation["response_bytes"], 0)
+
+    def test_response_experiment_rejects_unbounded_total_wait_before_socket_use(self):
+        with mock.patch("tcp_lab.socket.socket") as socket_factory:
+            listener = socket_factory.return_value.__enter__.return_value
+            listener.getsockname.return_value = ("127.0.0.1", 43871)
+            listener.accept.side_effect = TimeoutError
+            with self.assertRaises(ValueError):
+                tcp_lab.run_response_timeout(attempts=2, timeout=MAX_TIMEOUT_SECONDS)
+
+        socket_factory.assert_not_called()
+
+    def test_response_experiment_accepts_exact_total_wait_limit(self):
+        observation = {"connect_outcome": "connected", "response_outcome": "timeout"}
+        with mock.patch("tcp_lab.probe_response", return_value=observation):
+            result = tcp_lab.run_response_timeout(attempts=2, timeout=5.0)
+
+        self.assertEqual(result["observations"], [observation, observation])
 
     def test_open_and_closed_phases(self):
         result = run(attempts=3, timeout=1.0)
