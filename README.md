@@ -83,6 +83,11 @@ them by directional flow identity:
 python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
 ```
 
+The correlator accepts both the open-versus-closed report and the application-response-timeout
+report. For the latter, a successful connect followed by a response timeout expects packet evidence
+of a completed TCP handshake. That match supports “TCP connected before the application wait
+expired”; it does not turn the application timeout into TCP loss, firewall drop, or Wi-Fi failure.
+
 The identity is source IP, source port, destination IP, destination port, plus the packet outcome
 expected from the application observation. Source port alone is insufficient because captures can
 contain an older flow, a reused tuple, or traffic to another destination. Phase remains an

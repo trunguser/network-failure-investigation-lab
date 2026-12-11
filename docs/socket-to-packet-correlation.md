@@ -81,6 +81,11 @@ python3 tcp_lab.py --port 43871 --attempts 1 > socket-run.json
 python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
 ```
 
+The application-response-timeout report uses the same directional identity. A
+`connect_outcome` of `connected` expects a completed handshake even when `response_outcome` is
+`timeout`. That match supports that TCP establishment completed before the application read expired;
+it does not establish why no application byte arrived within the configured interval.
+
 Source port alone is not a sufficient identity: the same port can appear with another destination,
 an old capture can contain a previous flow, and a tuple can be reused. Every `SYN` therefore starts
 a separate candidate sequence. Multiple candidates for one directional identity are `ambiguous`;

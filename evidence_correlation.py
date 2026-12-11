@@ -20,6 +20,25 @@ OBSERVATION_KEYS = {
     "errno_name",
     "elapsed_ms",
 }
+RESPONSE_REPORT_KEYS = {
+    "experiment",
+    "parameters",
+    "connect_success_count",
+    "response_timeout_count",
+    "observations",
+}
+RESPONSE_PARAMETER_KEYS = {"target", "port", "attempts", "timeout_seconds"}
+RESPONSE_OBSERVATION_KEYS = {
+    "attempt_index",
+    "source_port",
+    "connect_outcome",
+    "connect_errno_number",
+    "connect_errno_name",
+    "response_outcome",
+    "response_bytes",
+    "connect_elapsed_ms",
+    "elapsed_ms",
+}
 
 
 def _reject_duplicate_keys(pairs):
@@ -72,6 +91,14 @@ def load_socket_report(text):
 
 
 def validate_socket_report(report):
+    if not isinstance(report, dict):
+        raise ValueError("socket report has an unsupported top-level schema")
+    if report.get("experiment") == "tcp-loopback-application-response-timeout":
+        return validate_response_report(report)
+    return validate_connect_report(report)
+
+
+def validate_connect_report(report):
     if not isinstance(report, dict) or set(report) != REPORT_KEYS:
         raise ValueError("socket report has an unsupported top-level schema")
     if report["experiment"] != "tcp-loopback-open-vs-closed":
@@ -101,6 +128,91 @@ def validate_socket_report(report):
             validate_observation(observation, phase)
         if report[phase] != summarize(observations):
             raise ValueError(f"socket report {phase} summary does not match observations")
+    return [
+        (phase, observation)
+        for phase in ("listening", "closed")
+        for observation in report["observations"][phase]
+    ]
+
+
+def validate_response_report(report):
+    if set(report) != RESPONSE_REPORT_KEYS:
+        raise ValueError("response report has an unsupported top-level schema")
+    parameters = report["parameters"]
+    if not isinstance(parameters, dict) or set(parameters) != RESPONSE_PARAMETER_KEYS:
+        raise ValueError("response report has an unsupported parameter schema")
+    if parameters["target"] != "127.0.0.1":
+        raise ValueError("correlation accepts loopback socket reports only")
+    if type(parameters["port"]) is not int or not 1 <= parameters["port"] <= 65535:
+        raise ValueError("response report must contain a valid destination port")
+    attempts = parameters["attempts"]
+    if type(attempts) is not int or attempts < 1:
+        raise ValueError("response report must contain a positive attempt count")
+    timeout = parameters["timeout_seconds"]
+    if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("response report must contain a positive finite timeout")
+    observations = report["observations"]
+    if not isinstance(observations, list) or len(observations) != attempts:
+        raise ValueError("response observation count does not match parameters")
+    if [item.get("attempt_index") for item in observations if isinstance(item, dict)] != list(range(1, attempts + 1)):
+        raise ValueError("response attempt indexes are not sequential")
+    for observation in observations:
+        validate_response_observation(observation)
+    if (
+        type(report["connect_success_count"]) is not int
+        or not 0 <= report["connect_success_count"] <= attempts
+        or type(report["response_timeout_count"]) is not int
+        or not 0 <= report["response_timeout_count"] <= attempts
+    ):
+        raise ValueError("response report has invalid aggregate counts")
+    if report["connect_success_count"] != sum(
+        item["connect_outcome"] == "connected" for item in observations
+    ):
+        raise ValueError("response connect count does not match observations")
+    if report["response_timeout_count"] != sum(
+        item["response_outcome"] == "timeout" for item in observations
+    ):
+        raise ValueError("response timeout count does not match observations")
+    return [("application_response", observation) for observation in observations]
+
+
+def validate_response_observation(observation):
+    if not isinstance(observation, dict) or set(observation) != RESPONSE_OBSERVATION_KEYS:
+        raise ValueError("response observation has an unsupported schema")
+    if type(observation["attempt_index"]) is not int or observation["attempt_index"] < 1:
+        raise ValueError("response observation has an invalid attempt index")
+    if type(observation["source_port"]) is not int or not 1 <= observation["source_port"] <= 65535:
+        raise ValueError("response observation has an invalid source port")
+    connect_elapsed = observation["connect_elapsed_ms"]
+    elapsed = observation["elapsed_ms"]
+    if (
+        type(connect_elapsed) not in (int, float)
+        or not math.isfinite(connect_elapsed)
+        or connect_elapsed < 0
+        or type(elapsed) not in (int, float)
+        or not math.isfinite(elapsed)
+        or elapsed < connect_elapsed
+    ):
+        raise ValueError("response observation has invalid timing")
+    response_bytes = observation["response_bytes"]
+    if type(response_bytes) is not int or response_bytes < 0:
+        raise ValueError("response observation has an invalid byte count")
+    if observation["connect_outcome"] == "connected":
+        if observation["connect_errno_number"] is not None or observation["connect_errno_name"] is not None:
+            raise ValueError("connected response observation cannot contain errno")
+        if observation["response_outcome"] not in {"received", "closed", "timeout"}:
+            raise ValueError("connected response observation has an invalid response outcome")
+        if (observation["response_outcome"] == "received") != (response_bytes > 0):
+            raise ValueError("response byte count does not match response outcome")
+    elif observation["connect_outcome"] == "error":
+        if type(observation["connect_errno_number"]) is not int or observation["connect_errno_number"] <= 0:
+            raise ValueError("response connection error requires a positive errno number")
+        if not isinstance(observation["connect_errno_name"], str) or not observation["connect_errno_name"]:
+            raise ValueError("response connection error requires an errno name")
+        if observation["response_outcome"] != "not_attempted" or response_bytes != 0:
+            raise ValueError("failed connection cannot contain a response observation")
+    else:
+        raise ValueError("response observation has an unsupported connect outcome")
 
 
 def validate_observation(observation, phase):
@@ -128,15 +240,17 @@ def validate_observation(observation, phase):
 
 
 def expected_classification(observation):
-    if observation["outcome"] == "connected":
+    outcome = observation.get("outcome", observation.get("connect_outcome"))
+    errno_name = observation.get("errno_name", observation.get("connect_errno_name"))
+    if outcome == "connected":
         return "handshake"
-    if observation["outcome"] == "error" and observation["errno_name"] == "ECONNREFUSED":
+    if outcome == "error" and errno_name == "ECONNREFUSED":
         return "refusal"
     return None
 
 
 def correlate(report, flows):
-    validate_socket_report(report)
+    observations = validate_socket_report(report)
     destination_port = report["parameters"]["port"]
     destination = f"127.0.0.1.{destination_port}"
     flows_by_identity = {}
@@ -149,11 +263,6 @@ def correlate(report, flows):
             raise ValueError("packet flow identity requires distinct directional endpoints")
         flows_by_identity.setdefault((initiator, responder), []).append((flow_index, flow))
     results = []
-    observations = [
-        (phase, observation)
-        for phase in ("listening", "closed")
-        for observation in report["observations"][phase]
-    ]
     consumed = set()
     for phase, observation in observations:
         source = f"127.0.0.1.{observation['source_port']}"
@@ -173,20 +282,29 @@ def correlate(report, flows):
             else:
                 consumed.add(flow_index)
                 status = "matched" if expected is not None and expected == observed else "mismatched"
-        results.append({
+        application_outcome = observation.get(
+            "outcome", observation.get("connect_outcome")
+        )
+        errno_name = observation.get(
+            "errno_name", observation.get("connect_errno_name")
+        )
+        result = {
             "phase": phase,
             "attempt_index": observation["attempt_index"],
             "source_ip": "127.0.0.1",
             "source_port": observation["source_port"],
             "destination_ip": "127.0.0.1",
             "destination_port": destination_port,
-            "application_outcome": observation["outcome"],
-            "errno_name": observation["errno_name"],
+            "application_outcome": application_outcome,
+            "errno_name": errno_name,
             "expected_packet_classification": expected,
             "observed_packet_classification": observed,
             "status": status,
             "matched": status == "matched",
-        })
+        }
+        if phase == "application_response":
+            result["application_response_outcome"] = observation["response_outcome"]
+        results.append(result)
     status_counts = {
         status: sum(item["status"] == status for item in results)
         for status in ("matched", "missing", "mismatched", "ambiguous")

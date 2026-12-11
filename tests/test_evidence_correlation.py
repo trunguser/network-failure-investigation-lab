@@ -35,6 +35,20 @@ def flow(source_port, destination_port, classification, reverse=False):
     }
 
 
+def response_observation(attempt, source_port, response_outcome="timeout"):
+    return {
+        "attempt_index": attempt,
+        "source_port": source_port,
+        "connect_outcome": "connected",
+        "connect_errno_number": None,
+        "connect_errno_name": None,
+        "response_outcome": response_outcome,
+        "response_bytes": 1 if response_outcome == "received" else 0,
+        "connect_elapsed_ms": 0.1,
+        "elapsed_ms": 100.0,
+    }
+
+
 class EvidenceCorrelationTests(unittest.TestCase):
     def setUp(self):
         self.report = {
@@ -68,6 +82,66 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["unmatched_count"], 0)
         self.assertEqual(result["status_counts"]["matched"], 2)
         self.assertTrue(result["evidence_complete"])
+
+    def response_report(self, observation=None):
+        return {
+            "experiment": "tcp-loopback-application-response-timeout",
+            "parameters": {
+                "target": "127.0.0.1",
+                "port": 45000,
+                "attempts": 1,
+                "timeout_seconds": 0.1,
+            },
+            "connect_success_count": 1,
+            "response_timeout_count": 1,
+            "observations": [observation or response_observation(1, 51000)],
+        }
+
+    def test_response_timeout_matches_completed_tcp_handshake(self):
+        result = correlate(
+            self.response_report(),
+            [flow(51000, 45000, "handshake")],
+        )
+
+        self.assertTrue(result["evidence_complete"])
+        item = result["correlations"][0]
+        self.assertEqual(item["phase"], "application_response")
+        self.assertEqual(item["application_outcome"], "connected")
+        self.assertEqual(item["application_response_outcome"], "timeout")
+        self.assertEqual(item["observed_packet_classification"], "handshake")
+
+    def test_response_timeout_does_not_match_tcp_refusal(self):
+        result = correlate(
+            self.response_report(),
+            [flow(51000, 45000, "refusal")],
+        )
+
+        self.assertEqual(result["correlations"][0]["status"], "mismatched")
+        self.assertFalse(result["evidence_complete"])
+
+    def test_response_report_rejects_contradictory_counts(self):
+        report = self.response_report()
+        report["connect_success_count"] = 0
+
+        with self.assertRaisesRegex(ValueError, "connect count"):
+            correlate(report, [flow(51000, 45000, "handshake")])
+
+    def test_response_report_rejects_boolean_aggregate_count(self):
+        report = self.response_report()
+        report["connect_success_count"] = True
+
+        with self.assertRaisesRegex(ValueError, "invalid aggregate counts"):
+            correlate(report, [flow(51000, 45000, "handshake")])
+
+    def test_response_report_rejects_response_bytes_on_timeout(self):
+        item = response_observation(1, 51000)
+        item["response_bytes"] = 1
+
+        with self.assertRaisesRegex(ValueError, "byte count"):
+            correlate(
+                self.response_report(item),
+                [flow(51000, 45000, "handshake")],
+            )
 
     def test_same_source_port_with_other_destination_is_not_selected(self):
         result = correlate(self.report, [flow(51000, 45001, "handshake")] + self.flows)
