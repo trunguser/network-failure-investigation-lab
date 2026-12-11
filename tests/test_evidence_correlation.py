@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from evidence_correlation import correlate
+from evidence_correlation import correlate, load_socket_report
 
 
 def observation(phase, attempt, source_port, outcome, errno_name=None):
@@ -144,6 +144,50 @@ class EvidenceCorrelationTests(unittest.TestCase):
         report["observations"]["listening"][0]["hostname"] = "not-allowed"
         with self.assertRaisesRegex(ValueError, "unsupported schema"):
             correlate(report, self.flows)
+
+    def test_strict_json_rejects_duplicate_keys(self):
+        for document in (
+            '{"experiment":"first","experiment":"second"}',
+            '{"parameters":{"port":45000,"port":45001}}',
+            '{"observations":{"listening":[{"phase":"listening","phase":"closed"}]}}',
+        ):
+            with self.subTest(document=document):
+                with self.assertRaisesRegex(ValueError, "duplicate object keys"):
+                    load_socket_report(document)
+
+    def test_strict_json_rejects_nonstandard_numeric_constants(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant):
+                with self.assertRaisesRegex(ValueError, "non-standard JSON constant"):
+                    load_socket_report(f'{{"elapsed_ms":{constant}}}')
+
+    def test_strict_json_accepts_unambiguous_socket_report(self):
+        self.assertEqual(load_socket_report(json.dumps(self.report)), self.report)
+
+    def test_cli_rejects_excessive_json_nesting_without_traceback(self):
+        nested = "[" * 65 + "0" + "]" * 65
+        with (
+            tempfile.NamedTemporaryFile("w", encoding="utf-8") as socket_file,
+            tempfile.NamedTemporaryFile("w", encoding="utf-8") as packet_file,
+        ):
+            socket_file.write(nested)
+            socket_file.flush()
+            packet_file.write("12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]\n")
+            packet_file.flush()
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "evidence_correlation.py",
+                    socket_file.name,
+                    packet_file.name,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("exceeds the supported nesting depth", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr)
 
     def test_cli_rejects_unused_packet_flow(self):
         packet_text = "\n".join((

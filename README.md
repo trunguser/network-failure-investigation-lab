@@ -70,6 +70,8 @@ non-decreasing because packet sequence classification relies on capture order.
 Socket reports and sanitized packet text are read as strict UTF-8 with a 256 KiB limit per file.
 Oversized, unreadable, or invalidly encoded evidence fails before JSON or packet parsing; error
 messages identify the evidence class without echoing file contents.
+Socket report JSON also rejects duplicate object keys, `NaN`, infinity values, and excessive nesting
+instead of silently changing the evidence meaning or escaping as a traceback.
 
 For a new same-run experiment, save the socket JSON and sanitized capture separately, then correlate
 them by directional flow identity:

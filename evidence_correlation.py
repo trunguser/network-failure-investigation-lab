@@ -21,6 +21,55 @@ OBSERVATION_KEYS = {
 }
 
 
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("socket report contains duplicate object keys")
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_constant(_value):
+    raise ValueError("socket report contains a non-standard JSON constant")
+
+
+def _validate_json_nesting(text, maximum_depth=64):
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > maximum_depth:
+                raise ValueError("socket report exceeds the supported nesting depth")
+        elif character in "]}":
+            depth -= 1
+
+
+def load_socket_report(text):
+    _validate_json_nesting(text)
+    try:
+        return json.loads(
+            text,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_nonstandard_constant,
+        )
+    except json.JSONDecodeError as error:
+        raise ValueError("socket report is not valid strict JSON") from error
+    except RecursionError as error:
+        raise ValueError("socket report exceeds the supported nesting depth") from error
+
+
 def validate_socket_report(report):
     if not isinstance(report, dict) or set(report) != REPORT_KEYS:
         raise ValueError("socket report has an unsupported top-level schema")
@@ -157,12 +206,12 @@ def main(argv=None):
     parser.add_argument("tcpdump_text")
     args = parser.parse_args(argv)
     try:
-        report = json.loads(read_evidence_text(args.socket_json, "socket report"))
+        report = load_socket_report(read_evidence_text(args.socket_json, "socket report"))
         flows = classify_flows(
             parse_tcpdump(read_evidence_text(args.tcpdump_text, "packet evidence"))
         )
         result = correlate(report, flows)
-    except (json.JSONDecodeError, ValueError) as error:
+    except ValueError as error:
         parser.error(f"invalid evidence input: {error}")
     print(json.dumps(result, indent=2))
     if not result["evidence_complete"]:
