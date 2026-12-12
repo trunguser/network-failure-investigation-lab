@@ -180,6 +180,8 @@ class PacketEvidenceTests(unittest.TestCase):
                 str(FIXTURES / "listening.txt"),
                 "--expect-handshakes",
                 "2",
+                "--expect-refusals",
+                "0",
             ],
             capture_output=True,
             text=True,
@@ -188,6 +190,32 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn('"expected": 2', completed.stderr)
         self.assertIn('"observed": 1', completed.stderr)
+
+    def test_cli_requires_complete_expectation_pair(self):
+        options = (
+            ("--expect-handshakes", "1"),
+            ("--expect-refusals", "0"),
+        )
+        for option, count in options:
+            with self.subTest(option=option):
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        "packet_evidence.py",
+                        str(FIXTURES / "listening.txt"),
+                        option,
+                        count,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertIn(
+                    "handshake and refusal expectations must be supplied together",
+                    completed.stderr,
+                )
 
     def test_cli_expectations_reject_unclassified_extra_flow(self):
         raw = (FIXTURES / "listening.txt").read_text() + (

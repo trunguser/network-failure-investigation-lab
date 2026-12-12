@@ -159,6 +159,8 @@ def main(argv=None):
     parser.add_argument("--expect-handshakes", type=non_negative)
     parser.add_argument("--expect-refusals", type=non_negative)
     args = parser.parse_args(argv)
+    if (args.expect_handshakes is None) != (args.expect_refusals is None):
+        parser.error("handshake and refusal expectations must be supplied together")
     try:
         events = parse_tcpdump(read_evidence_text(args.path, "packet evidence"))
     except ValueError as error:
@@ -170,7 +172,7 @@ def main(argv=None):
         "handshake": args.expect_handshakes,
         "refusal": args.expect_refusals,
     }
-    if any(count is not None for count in expected.values()):
+    if args.expect_handshakes is not None:
         expected["unclassified"] = 0
     mismatches = {
         name: {"expected": count, "observed": summary["classification_counts"][name]}
