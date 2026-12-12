@@ -93,6 +93,10 @@ expected from the application observation. Source port alone is insufficient bec
 contain an older flow, a reused tuple, or traffic to another destination. Phase remains an
 application-side invariant; sanitized `tcpdump` text has no trustworthy phase label.
 
+Correlation also rejects parameters outside the producer's attempt, per-attempt timeout, and
+response-experiment total-wait limits. A hand-edited report that the experiment could not have
+produced is not accepted as socket evidence.
+
 Each observation receives one status:
 
 - `matched`: exactly one directional flow has the expected handshake or refusal classification.
