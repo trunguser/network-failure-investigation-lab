@@ -166,6 +166,47 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertIn('"expected": 2', completed.stderr)
         self.assertIn('"observed": 1', completed.stderr)
 
+    def test_cli_expectations_reject_unclassified_extra_flow(self):
+        raw = (FIXTURES / "listening.txt").read_text() + (
+            "12:00:01 IP 127.0.0.1.52000 > "
+            "127.0.0.1.45000: Flags [.]\n"
+        )
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as fixture:
+            fixture.write(raw)
+            fixture.flush()
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "packet_evidence.py",
+                    fixture.name,
+                    "--expect-handshakes",
+                    "1",
+                    "--expect-refusals",
+                    "0",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn(
+            '"unclassified": {"expected": 0, "observed": 1}',
+            completed.stderr,
+        )
+
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as fixture:
+            fixture.write(raw)
+            fixture.flush()
+            exploratory = subprocess.run(
+                [sys.executable, "packet_evidence.py", fixture.name],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(exploratory.returncode, 0)
+        self.assertIn('"unclassified": 1', exploratory.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

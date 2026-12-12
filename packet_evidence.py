@@ -168,6 +168,8 @@ def main(argv=None):
         "handshake": args.expect_handshakes,
         "refusal": args.expect_refusals,
     }
+    if any(count is not None for count in expected.values()):
+        expected["unclassified"] = 0
     mismatches = {
         name: {"expected": count, "observed": summary["classification_counts"][name]}
         for name, count in expected.items()
