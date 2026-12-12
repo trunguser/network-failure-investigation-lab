@@ -59,9 +59,11 @@ python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
   --expect-handshakes 2 --expect-refusals 2
 ```
 
-The command exits non-zero when a count differs. A handshake is accepted only when packet direction
-also matches client `SYN`, server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is
-reported as `unclassified`. Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
+The command exits non-zero when a count differs. Supplying either expectation also requires zero
+`unclassified` flows, so expected counts cannot pass while the same file contains an unexplained
+packet sequence. A handshake is accepted only when packet direction also matches client `SYN`,
+server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is reported as
+`unclassified`. Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
 and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
 downgraded to a supported event. Packet records must occupy the complete input line and begin with
 the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
