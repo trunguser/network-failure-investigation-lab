@@ -132,6 +132,8 @@ def classify_flows(events):
                 flows.append(flow)
                 active[flow_key] = flow
             flow["events"].append(event)
+            if event["event"] in {"RST", "RST-ACK"}:
+                active.pop(flow_key, None)
     for flow in flows:
         flow["classification"] = classify_sequence(flow["events"])
     return flows

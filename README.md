@@ -70,6 +70,9 @@ the timestamp and `IP` marker emitted by the documented tcpdump command; packet-
 accepted as capture evidence. Timestamps must be valid, use one format throughout the input, and be
 non-decreasing because packet sequence classification relies on capture order.
 
+`RST` and `RST-ACK` terminate their candidate flow. A later packet with the same endpoints cannot be
+silently attached to the refusal; without a new `SYN`, it remains a separate unclassified sequence.
+
 Socket reports and sanitized packet text are read as strict UTF-8 with a 256 KiB limit per file.
 Oversized, unreadable, or invalidly encoded evidence fails before JSON or packet parsing; error
 messages identify the evidence class without echoing file contents.

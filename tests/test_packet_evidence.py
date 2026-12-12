@@ -114,6 +114,29 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertEqual(len(flows), 2)
         self.assertEqual([flow["classification"] for flow in flows], ["handshake", "handshake"])
 
+    def test_reset_terminates_candidate_before_trailing_packet(self):
+        for flags in ("R", "R."):
+            with self.subTest(flags=flags):
+                raw = "\n".join((
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    "127.0.0.1.45000: Flags [S]",
+                    "12:00:00.000002 IP 127.0.0.1.45000 > "
+                    f"127.0.0.1.51000: Flags [{flags}]",
+                    "12:00:00.000003 IP 127.0.0.1.51000 > "
+                    "127.0.0.1.45000: Flags [.]",
+                ))
+                flows = classify_flows(parse_tcpdump(raw))
+
+                self.assertEqual(len(flows), 2)
+                self.assertEqual(
+                    [flow["classification"] for flow in flows],
+                    ["refusal", "unclassified"],
+                )
+                self.assertEqual(
+                    [[event["event"] for event in flow["events"]] for flow in flows],
+                    [["SYN", "RST" if flags == "R" else "RST-ACK"], ["ACK"]],
+                )
+
     def test_malformed_packet_like_line_is_rejected_without_echoing_input(self):
         raw = "private-marker 127.0.0.1.bad > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "line 1") as raised:
