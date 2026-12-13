@@ -26,7 +26,7 @@ def observation(phase, attempt, source_port, outcome, errno_name=None):
     }
 
 
-def flow(source_port, destination_port, classification, reverse=False):
+def flow(source_port, destination_port, classification, reverse=False, line_numbers=()):
     source = f"127.0.0.1.{source_port}"
     destination = f"127.0.0.1.{destination_port}"
     if reverse:
@@ -36,7 +36,7 @@ def flow(source_port, destination_port, classification, reverse=False):
         "initiator": source,
         "responder": destination,
         "classification": classification,
-        "events": [],
+        "events": [{"line_number": number} for number in line_numbers],
     }
 
 
@@ -82,11 +82,17 @@ class EvidenceCorrelationTests(unittest.TestCase):
             self.report[phase] = summarize(self.report["observations"][phase])
 
     def test_exact_unique_match(self):
+        self.flows[0] = flow(51000, 45000, "handshake", line_numbers=(3, 4, 5))
+        self.flows[1] = flow(51001, 45000, "refusal", line_numbers=(6, 7))
         result = correlate(self.report, self.flows)
         self.assertEqual(result["matched_count"], 2)
         self.assertEqual(result["unmatched_count"], 0)
         self.assertEqual(result["status_counts"]["matched"], 2)
         self.assertTrue(result["evidence_complete"])
+        self.assertEqual(
+            result["correlations"][0]["packet_event_line_numbers"],
+            [3, 4, 5],
+        )
 
     def response_report(self, observation=None):
         return {
@@ -212,6 +218,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["correlations"][0]["status"], "ambiguous")
         self.assertEqual(result["status_counts"]["ambiguous"], 1)
         self.assertFalse(result["evidence_complete"])
+        self.assertEqual(result["correlations"][0]["packet_event_line_numbers"], [])
 
     def test_wrong_packet_direction_does_not_match(self):
         result = correlate(self.report, [flow(51000, 45000, "handshake", reverse=True), self.flows[1]])
@@ -221,11 +228,19 @@ class EvidenceCorrelationTests(unittest.TestCase):
         result = correlate(self.report, self.flows[:1])
         self.assertEqual(result["correlations"][1]["status"], "missing")
         self.assertIsNone(result["correlations"][1]["observed_packet_classification"])
+        self.assertEqual(result["correlations"][1]["packet_event_line_numbers"], [])
         self.assertFalse(result["evidence_complete"])
 
     def test_classification_conflict_is_mismatched(self):
-        result = correlate(self.report, [self.flows[0], flow(51001, 45000, "handshake")])
+        result = correlate(
+            self.report,
+            [self.flows[0], flow(51001, 45000, "handshake", line_numbers=(8, 9, 10))],
+        )
         self.assertEqual(result["correlations"][1]["status"], "mismatched")
+        self.assertEqual(
+            result["correlations"][1]["packet_event_line_numbers"],
+            [8, 9, 10],
+        )
 
     def test_one_packet_flow_is_not_consumed_twice(self):
         self.report["observations"]["listening"].append(

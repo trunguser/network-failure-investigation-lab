@@ -284,6 +284,7 @@ def correlate(report, flows):
         candidates = flows_by_identity.get((source, destination), [])
         expected = expected_classification(observation)
         observed = None
+        packet_event_line_numbers = []
         flow_index = None
         if not candidates:
             status = "missing"
@@ -296,6 +297,9 @@ def correlate(report, flows):
                 status = "ambiguous"
             else:
                 consumed.add(flow_index)
+                packet_event_line_numbers = [
+                    event["line_number"] for event in flow["events"]
+                ]
                 status = "matched" if expected is not None and expected == observed else "mismatched"
         application_outcome = observation.get(
             "outcome", observation.get("connect_outcome")
@@ -314,6 +318,7 @@ def correlate(report, flows):
             "errno_name": errno_name,
             "expected_packet_classification": expected,
             "observed_packet_classification": observed,
+            "packet_event_line_numbers": packet_event_line_numbers,
             "status": status,
             "matched": status == "matched",
         }
