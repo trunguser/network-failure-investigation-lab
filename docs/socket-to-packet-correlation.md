@@ -131,9 +131,11 @@ Flow output now separates reused tuples and includes initiator/responder fields;
 earlier flow schema must account for this.
 
 Accepted packet records are anchored to one complete tcpdump line with a time-of-day or full-date
-timestamp followed by `IP`. The parser can ignore tcpdump fields after the flag token, but it does
-not extract them or treat a packet-shaped substring embedded in prose as evidence. This validates
-the narrow text format, not the provenance or authenticity of the capture.
+timestamp followed by `IP`. The parser extracts numeric `seq` and `ack` fields only to verify FIN
+lifecycle closure; other tcpdump fields after the flag token remain outside the evidence model.
+Both values must fit the TCP 32-bit sequence space. If FIN sequence metadata is absent, the parser
+does not infer acknowledgement from direction alone. This validates the narrow text format, not the
+provenance or authenticity of the capture.
 
 Within one input, timestamps must use either the time-of-day form or the full-date form consistently
 and must be non-decreasing. Equal timestamps remain valid because capture resolution can be coarser

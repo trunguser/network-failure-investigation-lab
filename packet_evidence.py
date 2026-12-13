@@ -12,8 +12,12 @@ PACKET_RE = re.compile(
     r"^(?P<timestamp>(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+IP\s+"
     r"(?P<src_ip>127\.0\.0\.1)\.(?P<src_port>\d+)\s+>\s+"
     r"(?P<dst_ip>127\.0\.0\.1)\.(?P<dst_port>\d+):.*?Flags \[(?P<flags>[^]]+)\]"
-    r"(?:,.*)?$"
+    r"(?P<suffix>(?:,.*)?)$"
 )
+
+SEQUENCE_RE = re.compile(r"(?:^|,\s*)seq (?P<value>\d+)(?=,|$)")
+ACKNOWLEDGEMENT_RE = re.compile(r"(?:^|,\s*)ack (?P<value>\d+)(?=,|$)")
+TCP_SEQUENCE_MODULUS = 2 ** 32
 
 SUPPORTED_FLAGS = {
     "S": "SYN",
@@ -37,6 +41,16 @@ def parse_timestamp(value, line_number):
         return "time-of-day", time.fromisoformat(value)
     except ValueError as error:
         raise ValueError(f"invalid tcpdump timestamp at line {line_number}") from error
+
+
+def parse_tcp_number(pattern, suffix, field, line_number):
+    match = pattern.search(suffix)
+    if match is None:
+        return None
+    value = int(match.group("value"))
+    if not 0 <= value < TCP_SEQUENCE_MODULUS:
+        raise ValueError(f"invalid TCP {field} at line {line_number}")
+    return value
 
 
 def parse_tcpdump(text):
@@ -65,6 +79,7 @@ def parse_tcpdump(text):
             raise ValueError(f"unsupported TCP flags at line {line_number}")
         source = f"{match.group('src_ip')}.{source_port}"
         destination = f"{match.group('dst_ip')}.{destination_port}"
+        suffix = match.group("suffix")
         events.append({
             "line_number": line_number,
             "source": source,
@@ -75,6 +90,12 @@ def parse_tcpdump(text):
             "destination_port": destination_port,
             "flags": match.group("flags"),
             "event": event,
+            "sequence_number": parse_tcp_number(
+                SEQUENCE_RE, suffix, "sequence number", line_number
+            ),
+            "acknowledgement_number": parse_tcp_number(
+                ACKNOWLEDGEMENT_RE, suffix, "acknowledgement number", line_number
+            ),
         })
     return events
 
@@ -109,12 +130,12 @@ def classify_flows(events):
     """Separate candidate flows; every SYN starts a new evidence sequence."""
     flows = []
     active = {}
-    fin_senders = {}
+    fin_sequences = {}
     acknowledged_fins = {}
 
     def close_candidate(flow_key):
         active.pop(flow_key, None)
-        fin_senders.pop(flow_key, None)
+        fin_sequences.pop(flow_key, None)
         acknowledged_fins.pop(flow_key, None)
 
     for event in events:
@@ -128,7 +149,7 @@ def classify_flows(events):
             }
             flows.append(flow)
             active[flow_key] = flow
-            fin_senders[flow_key] = set()
+            fin_sequences[flow_key] = {}
             acknowledged_fins[flow_key] = set()
         else:
             flow = active.get(flow_key)
@@ -141,20 +162,31 @@ def classify_flows(events):
                 }
                 flows.append(flow)
                 active[flow_key] = flow
-                fin_senders[flow_key] = set()
+                fin_sequences[flow_key] = {}
                 acknowledged_fins[flow_key] = set()
             flow["events"].append(event)
             if event["event"] in {"RST", "RST-ACK"}:
                 close_candidate(flow_key)
                 continue
-            if event["event"] == "FIN":
-                fin_senders[flow_key].add(event["source"])
-            if event["flags"] in {".", "F."}:
+            if event["event"] == "FIN" and event["sequence_number"] is not None:
+                fin_sequences[flow_key][event["source"]] = event["sequence_number"]
+            if (
+                event["flags"] in {".", "F."}
+                and event["acknowledgement_number"] is not None
+            ):
                 acknowledged_sender = event["destination"]
-                if acknowledged_sender in fin_senders[flow_key]:
+                fin_sequence = fin_sequences[flow_key].get(acknowledged_sender)
+                expected_ack = (
+                    None if fin_sequence is None
+                    else (fin_sequence + 1) % TCP_SEQUENCE_MODULUS
+                )
+                if event["acknowledgement_number"] == expected_ack:
                     acknowledged_fins[flow_key].add(acknowledged_sender)
             endpoints = set(flow["endpoints"])
-            if endpoints <= fin_senders[flow_key] and endpoints <= acknowledged_fins[flow_key]:
+            if (
+                endpoints <= fin_sequences[flow_key].keys()
+                and endpoints <= acknowledged_fins[flow_key]
+            ):
                 close_candidate(flow_key)
     for flow in flows:
         flow["classification"] = classify_sequence(flow["events"])

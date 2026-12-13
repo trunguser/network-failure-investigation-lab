@@ -42,7 +42,7 @@ class PacketEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
             parse_tcpdump(raw)
 
-    def test_raw_tcpdump_suffix_is_accepted_without_becoming_evidence(self):
+    def test_raw_tcpdump_suffix_retains_only_supported_metadata(self):
         raw = (
             "2026-12-07 09:28:58.518361 IP "
             "127.0.0.1.51000 > 127.0.0.1.45000: "
@@ -50,7 +50,31 @@ class PacketEvidenceTests(unittest.TestCase):
         )
         event = parse_tcpdump(raw)[0]
         self.assertEqual(event["event"], "SYN")
-        self.assertNotIn("seq", event)
+        self.assertEqual(event["sequence_number"], 42)
+        self.assertIsNone(event["acknowledgement_number"])
+        self.assertNotIn("win", event)
+
+    def test_parser_extracts_bounded_tcp_sequence_metadata(self):
+        raw = (
+            "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: "
+            "Flags [F.], seq 4294967295, ack 7, win 1024, length 0"
+        )
+
+        event = parse_tcpdump(raw)[0]
+
+        self.assertEqual(event["sequence_number"], 4294967295)
+        self.assertEqual(event["acknowledgement_number"], 7)
+
+    def test_parser_rejects_number_outside_tcp_sequence_space(self):
+        raw = (
+            "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: "
+            "Flags [F.], seq 4294967296, ack 7"
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "invalid TCP sequence number at line 1"
+        ):
+            parse_tcpdump(raw)
 
     def test_packet_like_line_without_tcpdump_ip_marker_is_rejected(self):
         raw = "12:00:00 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
@@ -139,19 +163,19 @@ class PacketEvidenceTests(unittest.TestCase):
 
     def test_completed_fin_exchange_terminates_candidate_flow(self):
         packets = (
-            ("51000", "45000", "S"),
-            ("45000", "51000", "S."),
-            ("51000", "45000", "."),
-            ("51000", "45000", "F."),
-            ("45000", "51000", "."),
-            ("45000", "51000", "F."),
-            ("51000", "45000", "."),
-            ("51000", "45000", "."),
+            ("51000", "45000", "S", ", seq 100"),
+            ("45000", "51000", "S.", ", seq 200, ack 101"),
+            ("51000", "45000", ".", ", ack 201"),
+            ("51000", "45000", "F.", ", seq 101, ack 201"),
+            ("45000", "51000", ".", ", ack 102"),
+            ("45000", "51000", "F.", ", seq 201, ack 102"),
+            ("51000", "45000", ".", ", ack 202"),
+            ("51000", "45000", ".", ", ack 202"),
         )
         raw = "\n".join(
             f"12:00:00.{index:06d} IP 127.0.0.1.{source} > "
-            f"127.0.0.1.{destination}: Flags [{flags}]"
-            for index, (source, destination, flags) in enumerate(packets, 1)
+            f"127.0.0.1.{destination}: Flags [{flags}]{suffix}"
+            for index, (source, destination, flags, suffix) in enumerate(packets, 1)
         )
         flows = classify_flows(parse_tcpdump(raw))
 
@@ -160,6 +184,28 @@ class PacketEvidenceTests(unittest.TestCase):
             ["handshake", "unclassified"],
         )
         self.assertEqual([len(flow["events"]) for flow in flows], [7, 1])
+
+    def test_unrelated_ack_does_not_complete_fin_exchange(self):
+        packets = (
+            ("51000", "45000", "S", ", seq 100"),
+            ("45000", "51000", "S.", ", seq 200, ack 101"),
+            ("51000", "45000", ".", ", ack 201"),
+            ("51000", "45000", "F.", ", seq 101, ack 201"),
+            ("45000", "51000", ".", ", ack 999"),
+            ("45000", "51000", "F.", ", seq 201, ack 999"),
+            ("51000", "45000", ".", ", ack 202"),
+            ("51000", "45000", ".", ", ack 202"),
+        )
+        raw = "\n".join(
+            f"12:00:00.{index:06d} IP 127.0.0.1.{source} > "
+            f"127.0.0.1.{destination}: Flags [{flags}]{suffix}"
+            for index, (source, destination, flags, suffix) in enumerate(packets, 1)
+        )
+
+        flows = classify_flows(parse_tcpdump(raw))
+
+        self.assertEqual(len(flows), 1)
+        self.assertEqual(len(flows[0]["events"]), 8)
 
     def test_one_sided_fin_keeps_candidate_active(self):
         packets = (
