@@ -109,6 +109,14 @@ def classify_flows(events):
     """Separate candidate flows; every SYN starts a new evidence sequence."""
     flows = []
     active = {}
+    fin_senders = {}
+    acknowledged_fins = {}
+
+    def close_candidate(flow_key):
+        active.pop(flow_key, None)
+        fin_senders.pop(flow_key, None)
+        acknowledged_fins.pop(flow_key, None)
+
     for event in events:
         flow_key = tuple(sorted((event["source"], event["destination"])))
         if event["event"] == "SYN":
@@ -120,6 +128,8 @@ def classify_flows(events):
             }
             flows.append(flow)
             active[flow_key] = flow
+            fin_senders[flow_key] = set()
+            acknowledged_fins[flow_key] = set()
         else:
             flow = active.get(flow_key)
             if flow is None:
@@ -131,9 +141,21 @@ def classify_flows(events):
                 }
                 flows.append(flow)
                 active[flow_key] = flow
+                fin_senders[flow_key] = set()
+                acknowledged_fins[flow_key] = set()
             flow["events"].append(event)
             if event["event"] in {"RST", "RST-ACK"}:
-                active.pop(flow_key, None)
+                close_candidate(flow_key)
+                continue
+            if event["event"] == "FIN":
+                fin_senders[flow_key].add(event["source"])
+            if event["flags"] in {".", "F."}:
+                acknowledged_sender = event["destination"]
+                if acknowledged_sender in fin_senders[flow_key]:
+                    acknowledged_fins[flow_key].add(acknowledged_sender)
+            endpoints = set(flow["endpoints"])
+            if endpoints <= fin_senders[flow_key] and endpoints <= acknowledged_fins[flow_key]:
+                close_candidate(flow_key)
     for flow in flows:
         flow["classification"] = classify_sequence(flow["events"])
     return flows

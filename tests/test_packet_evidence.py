@@ -137,6 +137,50 @@ class PacketEvidenceTests(unittest.TestCase):
                     [["SYN", "RST" if flags == "R" else "RST-ACK"], ["ACK"]],
                 )
 
+    def test_completed_fin_exchange_terminates_candidate_flow(self):
+        packets = (
+            ("51000", "45000", "S"),
+            ("45000", "51000", "S."),
+            ("51000", "45000", "."),
+            ("51000", "45000", "F."),
+            ("45000", "51000", "."),
+            ("45000", "51000", "F."),
+            ("51000", "45000", "."),
+            ("51000", "45000", "."),
+        )
+        raw = "\n".join(
+            f"12:00:00.{index:06d} IP 127.0.0.1.{source} > "
+            f"127.0.0.1.{destination}: Flags [{flags}]"
+            for index, (source, destination, flags) in enumerate(packets, 1)
+        )
+        flows = classify_flows(parse_tcpdump(raw))
+
+        self.assertEqual(
+            [flow["classification"] for flow in flows],
+            ["handshake", "unclassified"],
+        )
+        self.assertEqual([len(flow["events"]) for flow in flows], [7, 1])
+
+    def test_one_sided_fin_keeps_candidate_active(self):
+        packets = (
+            ("51000", "45000", "S"),
+            ("45000", "51000", "S."),
+            ("51000", "45000", "."),
+            ("51000", "45000", "F."),
+            ("45000", "51000", "."),
+            ("45000", "51000", "."),
+        )
+        raw = "\n".join(
+            f"12:00:00.{index:06d} IP 127.0.0.1.{source} > "
+            f"127.0.0.1.{destination}: Flags [{flags}]"
+            for index, (source, destination, flags) in enumerate(packets, 1)
+        )
+        flows = classify_flows(parse_tcpdump(raw))
+
+        self.assertEqual(len(flows), 1)
+        self.assertEqual(flows[0]["classification"], "handshake")
+        self.assertEqual(len(flows[0]["events"]), 6)
+
     def test_malformed_packet_like_line_is_rejected_without_echoing_input(self):
         raw = "private-marker 127.0.0.1.bad > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "line 1") as raised:
