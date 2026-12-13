@@ -329,13 +329,26 @@ def correlate(report, flows):
         status: sum(item["status"] == status for item in results)
         for status in ("matched", "missing", "mismatched", "ambiguous")
     }
-    unused_flow_count = len(flows) - len(consumed)
+    unused_packet_flows = [
+        {
+            "classification": flow["classification"],
+            "initiator": flow.get("initiator"),
+            "responder": flow.get("responder"),
+            "packet_event_line_numbers": [
+                event["line_number"] for event in flow["events"]
+            ],
+        }
+        for flow_index, flow in enumerate(flows)
+        if flow_index not in consumed
+    ]
+    unused_flow_count = len(unused_packet_flows)
     return {
         "observation_count": len(results),
         "matched_count": status_counts["matched"],
         "unmatched_count": len(results) - status_counts["matched"],
         "status_counts": status_counts,
         "unused_flow_count": unused_flow_count,
+        "unused_packet_flows": unused_packet_flows,
         "evidence_complete": status_counts["matched"] == len(results) and unused_flow_count == 0,
         "correlations": results,
     }
