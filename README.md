@@ -73,6 +73,8 @@ non-decreasing because packet sequence classification relies on capture order.
 
 `RST` and `RST-ACK` terminate their candidate flow. A later packet with the same endpoints cannot be
 silently attached to the refusal; without a new `SYN`, it remains a separate unclassified sequence.
+An orderly flow closes only after both endpoints have sent FIN and the opposite directions have
+acknowledged both FINs. A one-sided FIN remains active because TCP half-close is valid.
 
 Socket reports and sanitized packet text are read as strict UTF-8 with a 256 KiB limit per file.
 Oversized, unreadable, or invalidly encoded evidence fails before JSON or packet parsing; error
