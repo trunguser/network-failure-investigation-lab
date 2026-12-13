@@ -108,6 +108,11 @@ destination remain unused rather than being attached to the nearest observation.
 makes `evidence_complete` false and causes the command to exit non-zero. This is useful for detecting
 captures that include another run, stale traffic, or an orphan sequence.
 
+`unused_packet_flows` makes that closure failure inspectable. Each entry reports its parser
+classification, directional endpoints when a SYN established them, and exact sanitized input line
+numbers. An orphan sequence can have null endpoints because assigning direction without an opening
+SYN would exceed the evidence. The list locates unused evidence; it does not explain why it exists.
+
 Closure is an internal consistency property, not provenance. Two separately created files could
 still contain a compatible directional tuple. The repository therefore does not claim that closure
 cryptographically proves both inputs came from one execution.

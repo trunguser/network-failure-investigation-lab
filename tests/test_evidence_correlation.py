@@ -208,9 +208,44 @@ class EvidenceCorrelationTests(unittest.TestCase):
             )
 
     def test_same_source_port_with_other_destination_is_not_selected(self):
-        result = correlate(self.report, [flow(51000, 45001, "handshake")] + self.flows)
+        result = correlate(
+            self.report,
+            [flow(51000, 45001, "handshake", line_numbers=(1, 2, 3))] + self.flows,
+        )
         self.assertEqual(result["correlations"][0]["status"], "matched")
         self.assertEqual(result["unused_flow_count"], 1)
+        self.assertEqual(
+            result["unused_packet_flows"],
+            [{
+                "classification": "handshake",
+                "initiator": "127.0.0.1.51000",
+                "responder": "127.0.0.1.45001",
+                "packet_event_line_numbers": [1, 2, 3],
+            }],
+        )
+        self.assertFalse(result["evidence_complete"])
+
+    def test_orphan_packet_sequence_is_reported_without_direction(self):
+        orphan = {
+            "endpoints": ["127.0.0.1.45000", "127.0.0.1.52000"],
+            "initiator": None,
+            "responder": None,
+            "classification": "unclassified",
+            "events": [{"line_number": 9}],
+        }
+
+        result = correlate(self.report, self.flows + [orphan])
+
+        self.assertEqual(result["unused_flow_count"], 1)
+        self.assertEqual(
+            result["unused_packet_flows"],
+            [{
+                "classification": "unclassified",
+                "initiator": None,
+                "responder": None,
+                "packet_event_line_numbers": [9],
+            }],
+        )
         self.assertFalse(result["evidence_complete"])
 
     def test_duplicate_directional_flow_is_ambiguous(self):

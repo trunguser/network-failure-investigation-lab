@@ -124,8 +124,10 @@ The command exits non-zero unless every observation is `matched`. It accepts onl
 The evidence set is complete only when every socket observation has one unique matching flow and
 every parsed packet flow is consumed by one observation. An extra stale, unrelated, or orphan flow
 keeps `evidence_complete` false and makes the CLI exit non-zero even when all requested observations
-matched. This closure check detects a mixed capture; it does not prove that two otherwise consistent
-files came from the same execution.
+matched. `unused_packet_flows` identifies each remaining flow by its classification, directional
+endpoints when known, and sanitized packet line references. An orphan sequence without an opening
+SYN retains null directional endpoints rather than inventing an initiator. This closure check detects
+a mixed capture; it does not prove that two otherwise consistent files came from the same execution.
 
 Before matching, the correlator validates the application report fields it relies on: experiment,
 loopback parameters, positive finite timeout, attempts per phase, sequential attempt indexes,
