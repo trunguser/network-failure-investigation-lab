@@ -112,6 +112,11 @@ Each observation receives one status:
 - `mismatched`: one flow exists but its classification conflicts with the socket outcome.
 - `ambiguous`: multiple candidate flows exist or one flow would be consumed twice.
 
+`ambiguity_reason` separates those two failure modes: `multiple_candidate_flows` means the
+directional identity selects more than one flow, while `flow_already_consumed` means another socket
+observation already claimed the only candidate. The field is null for non-ambiguous results. It
+describes why correlation could not choose uniquely; it does not select a preferred candidate.
+
 For a unique candidate, `packet_event_line_numbers` identifies the exact records in the sanitized
 `tcpdump` text that produced its classification. This reference is present for both `matched` and
 `mismatched` results. It remains empty for `missing` and `ambiguous` results because selecting packet

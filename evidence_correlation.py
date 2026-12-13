@@ -285,16 +285,19 @@ def correlate(report, flows):
         expected = expected_classification(observation)
         observed = None
         packet_event_line_numbers = []
+        ambiguity_reason = None
         flow_index = None
         if not candidates:
             status = "missing"
         elif len(candidates) > 1:
             status = "ambiguous"
+            ambiguity_reason = "multiple_candidate_flows"
         else:
             flow_index, flow = candidates[0]
             observed = flow["classification"]
             if flow_index in consumed:
                 status = "ambiguous"
+                ambiguity_reason = "flow_already_consumed"
             else:
                 consumed.add(flow_index)
                 packet_event_line_numbers = [
@@ -320,6 +323,7 @@ def correlate(report, flows):
             "observed_packet_classification": observed,
             "packet_event_line_numbers": packet_event_line_numbers,
             "status": status,
+            "ambiguity_reason": ambiguity_reason,
             "matched": status == "matched",
         }
         if phase == "application_response":
