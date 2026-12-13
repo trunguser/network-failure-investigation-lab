@@ -96,6 +96,12 @@ means the capture does not contain enough evidence; it does not establish timeou
 or packet loss. Mismatched means one candidate conflicts with the application outcome. Ambiguous
 means the evidence cannot identify one unique candidate.
 
+When one candidate is unique, `packet_event_line_numbers` points back to the exact sanitized
+`tcpdump` records used for its packet classification. A `mismatched` result keeps those references so
+the conflict can be inspected. `missing` and `ambiguous` results return an empty list rather than
+claiming that any one packet sequence is the evidence. These line numbers are audit references, not
+proof that the socket report and capture share a clock or execution provenance.
+
 Correlation also enforces evidence-set closure. A successful result requires every observation to
 be `matched` and every parsed flow to be consumed exactly once. Packet flows with another source or
 destination remain unused rather than being attached to the nearest observation. Any unused flow

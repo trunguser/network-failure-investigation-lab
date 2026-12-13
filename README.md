@@ -112,6 +112,12 @@ Each observation receives one status:
 - `mismatched`: one flow exists but its classification conflicts with the socket outcome.
 - `ambiguous`: multiple candidate flows exist or one flow would be consumed twice.
 
+For a unique candidate, `packet_event_line_numbers` identifies the exact records in the sanitized
+`tcpdump` text that produced its classification. This reference is present for both `matched` and
+`mismatched` results. It remains empty for `missing` and `ambiguous` results because selecting packet
+lines in either state would manufacture a specific evidence link that the input does not support.
+Line references improve auditability; they do not establish capture provenance or clock alignment.
+
 The command exits non-zero unless every observation is `matched`. It accepts only reports targeting
 `127.0.0.1`. Malformed packet-like lines fail closed without echoing their raw contents.
 
