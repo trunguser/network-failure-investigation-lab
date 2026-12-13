@@ -89,6 +89,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["unmatched_count"], 0)
         self.assertEqual(result["status_counts"]["matched"], 2)
         self.assertTrue(result["evidence_complete"])
+        self.assertIsNone(result["correlations"][0]["ambiguity_reason"])
         self.assertEqual(
             result["correlations"][0]["packet_event_line_numbers"],
             [3, 4, 5],
@@ -252,6 +253,10 @@ class EvidenceCorrelationTests(unittest.TestCase):
         result = correlate(self.report, [self.flows[0], dict(self.flows[0]), self.flows[1]])
         self.assertEqual(result["correlations"][0]["status"], "ambiguous")
         self.assertEqual(result["status_counts"]["ambiguous"], 1)
+        self.assertEqual(
+            result["correlations"][0]["ambiguity_reason"],
+            "multiple_candidate_flows",
+        )
         self.assertFalse(result["evidence_complete"])
         self.assertEqual(result["correlations"][0]["packet_event_line_numbers"], [])
 
@@ -290,6 +295,10 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(
             [item["status"] for item in result["correlations"][:2]],
             ["matched", "ambiguous"],
+        )
+        self.assertEqual(
+            result["correlations"][1]["ambiguity_reason"],
+            "flow_already_consumed",
         )
 
     def test_rejects_non_loopback_report(self):

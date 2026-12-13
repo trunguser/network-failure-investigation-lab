@@ -96,6 +96,12 @@ means the capture does not contain enough evidence; it does not establish timeou
 or packet loss. Mismatched means one candidate conflicts with the application outcome. Ambiguous
 means the evidence cannot identify one unique candidate.
 
+For `ambiguous` results, `ambiguity_reason` distinguishes `multiple_candidate_flows` from
+`flow_already_consumed`. The first indicates that one directional identity has several packet-flow
+candidates. The second indicates that another application observation already consumed the only
+candidate. All non-ambiguous results use a null reason. This diagnosis does not rank or select among
+candidate flows.
+
 When one candidate is unique, `packet_event_line_numbers` points back to the exact sanitized
 `tcpdump` records used for its packet classification. A `mismatched` result keeps those references so
 the conflict can be inspected. `missing` and `ambiguous` results return an empty list rather than
