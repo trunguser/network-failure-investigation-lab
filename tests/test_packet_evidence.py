@@ -120,7 +120,48 @@ class PacketEvidenceTests(unittest.TestCase):
     def test_closed_fixture_is_refusal(self):
         events = parse_tcpdump((FIXTURES / "closed.txt").read_text())
         self.assertEqual([item["event"] for item in events], ["SYN", "RST-ACK"])
-        self.assertEqual(classify_sequence(events), "refusal")
+        flow = classify_flows(events)[0]
+        self.assertEqual(flow["classification"], "refusal")
+        self.assertEqual(flow["reset_ack_validation"], "validated")
+
+    def test_rst_ack_rejects_conflicting_syn_acknowledgement(self):
+        raw = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S], seq 100",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [R.], ack 999",
+        ))
+
+        flow = classify_flows(parse_tcpdump(raw))[0]
+
+        self.assertEqual(flow["classification"], "unclassified")
+        self.assertEqual(flow["reset_ack_validation"], "mismatched")
+
+    def test_rst_ack_marks_missing_sequence_metadata_unavailable(self):
+        raw = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S]",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [R.]",
+        ))
+
+        flow = classify_flows(parse_tcpdump(raw))[0]
+
+        self.assertEqual(flow["classification"], "refusal")
+        self.assertEqual(flow["reset_ack_validation"], "unavailable")
+
+    def test_rst_ack_accepts_tcp_sequence_wrap(self):
+        raw = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S], seq 4294967295",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [R.], ack 0",
+        ))
+
+        flow = classify_flows(parse_tcpdump(raw))[0]
+
+        self.assertEqual(flow["classification"], "refusal")
+        self.assertEqual(flow["reset_ack_validation"], "validated")
 
     def test_handshake_requires_correct_packet_direction(self):
         events = parse_tcpdump((FIXTURES / "listening.txt").read_text())

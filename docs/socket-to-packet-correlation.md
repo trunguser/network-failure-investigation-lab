@@ -137,6 +137,15 @@ Both values must fit the TCP 32-bit sequence space. If FIN sequence metadata is 
 does not infer acknowledgement from direction alone. This validates the narrow text format, not the
 provenance or authenticity of the capture.
 
+The same sequence boundary applies to refusal classification when metadata is available. A
+directional `RST-ACK` with numeric fields must acknowledge the initiating SYN sequence plus one,
+including 32-bit wrap; a conflict leaves that sequence `unclassified`. Flow output records
+`reset_ack_validation` as `validated`, `mismatched`, `unavailable`, or `not_applicable`, so sanitized
+evidence with removed sequence numbers remains explicitly weaker instead of being described as
+numerically checked. A plain directional `RST` has no acknowledgement field to validate and remains
+within the narrow refusal model. Neither reset form establishes why the target rejected the
+connection.
+
 Within one input, timestamps must use either the time-of-day form or the full-date form consistently
 and must be non-decreasing. Equal timestamps remain valid because capture resolution can be coarser
 than packet arrival order. A backward timestamp fails closed instead of allowing pasted or reordered

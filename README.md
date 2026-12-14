@@ -64,7 +64,12 @@ Expectation mode also requires zero `unclassified` flows, so expected counts can
 same file contains an unexplained or unasserted packet sequence. The command exits non-zero when a
 count differs. A handshake is accepted only when packet direction also matches client `SYN`,
 server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is reported as
-`unclassified`. Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
+`unclassified`. When sequence metadata is present, a `RST-ACK` refusal must acknowledge the
+initiating SYN sequence number, including 32-bit sequence wrap; a conflict is `unclassified`.
+`reset_ack_validation` distinguishes `validated`, `mismatched`, `unavailable`, and
+`not_applicable`, so sanitized evidence with removed sequence numbers does not imply numerical ACK
+validation. A plain directional `RST` remains supported because it has no ACK field to validate.
+Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
 and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
 downgraded to a supported event. Packet records must occupy the complete input line and begin with
 the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
