@@ -115,6 +115,7 @@ def classify_sequence(events):
         and direction(events[1], responder, initiator)
         and events[2]["event"] == "ACK"
         and direction(events[2], initiator, responder)
+        and handshake_ack_validation(events) in {"validated", "unavailable"}
     ):
         return "handshake"
     if len(events) >= 2 and direction(events[1], responder, initiator):
@@ -127,6 +128,38 @@ def classify_sequence(events):
         ):
             return "refusal"
     return "unclassified"
+
+
+def handshake_ack_validation(events):
+    if (
+        len(events) < 3
+        or [event["event"] for event in events[:3]] != ["SYN", "SYN-ACK", "ACK"]
+    ):
+        return "not_applicable"
+    initiator = events[0]["source"]
+    responder = events[0]["destination"]
+    if not (
+        events[1]["source"] == responder
+        and events[1]["destination"] == initiator
+        and events[2]["source"] == initiator
+        and events[2]["destination"] == responder
+    ):
+        return "not_applicable"
+    required = (
+        events[0]["sequence_number"],
+        events[1]["acknowledgement_number"],
+        events[1]["sequence_number"],
+        events[2]["acknowledgement_number"],
+    )
+    if any(value is None for value in required):
+        return "unavailable"
+    client_syn, server_ack, server_syn, client_ack = required
+    if (
+        server_ack != (client_syn + 1) % TCP_SEQUENCE_MODULUS
+        or client_ack != (server_syn + 1) % TCP_SEQUENCE_MODULUS
+    ):
+        return "mismatched"
+    return "validated"
 
 
 def reset_ack_validation(events):
@@ -208,6 +241,7 @@ def classify_flows(events):
                 close_candidate(flow_key)
     for flow in flows:
         flow["classification"] = classify_sequence(flow["events"])
+        flow["handshake_ack_validation"] = handshake_ack_validation(flow["events"])
         flow["reset_ack_validation"] = reset_ack_validation(flow["events"])
     return flows
 
