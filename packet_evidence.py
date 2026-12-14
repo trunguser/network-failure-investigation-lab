@@ -117,13 +117,31 @@ def classify_sequence(events):
         and direction(events[2], initiator, responder)
     ):
         return "handshake"
-    if (
-        len(events) >= 2
-        and events[1]["event"] in {"RST", "RST-ACK"}
-        and direction(events[1], responder, initiator)
-    ):
-        return "refusal"
+    if len(events) >= 2 and direction(events[1], responder, initiator):
+        reset = events[1]
+        if reset["event"] == "RST":
+            return "refusal"
+        if (
+            reset["event"] == "RST-ACK"
+            and reset_ack_validation(events) in {"validated", "unavailable"}
+        ):
+            return "refusal"
     return "unclassified"
+
+
+def reset_ack_validation(events):
+    if (
+        len(events) < 2
+        or events[0]["event"] != "SYN"
+        or events[1]["event"] != "RST-ACK"
+    ):
+        return "not_applicable"
+    syn_sequence = events[0]["sequence_number"]
+    reset_acknowledgement = events[1]["acknowledgement_number"]
+    if syn_sequence is None or reset_acknowledgement is None:
+        return "unavailable"
+    expected = (syn_sequence + 1) % TCP_SEQUENCE_MODULUS
+    return "validated" if reset_acknowledgement == expected else "mismatched"
 
 
 def classify_flows(events):
@@ -190,6 +208,7 @@ def classify_flows(events):
                 close_candidate(flow_key)
     for flow in flows:
         flow["classification"] = classify_sequence(flow["events"])
+        flow["reset_ack_validation"] = reset_ack_validation(flow["events"])
     return flows
 
 
