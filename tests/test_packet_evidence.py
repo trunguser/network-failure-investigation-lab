@@ -115,7 +115,56 @@ class PacketEvidenceTests(unittest.TestCase):
     def test_listening_fixture_is_handshake(self):
         events = parse_tcpdump((FIXTURES / "listening.txt").read_text())
         self.assertEqual([item["event"] for item in events], ["SYN", "SYN-ACK", "ACK"])
-        self.assertEqual(classify_sequence(events), "handshake")
+        flow = classify_flows(events)[0]
+        self.assertEqual(flow["classification"], "handshake")
+        self.assertEqual(flow["handshake_ack_validation"], "validated")
+
+    def test_handshake_rejects_conflicting_syn_acknowledgements(self):
+        for server_ack, client_ack in ((999, 201), (101, 999)):
+            with self.subTest(server_ack=server_ack, client_ack=client_ack):
+                raw = "\n".join((
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    "127.0.0.1.45000: Flags [S], seq 100",
+                    "12:00:00.000002 IP 127.0.0.1.45000 > "
+                    f"127.0.0.1.51000: Flags [S.], seq 200, ack {server_ack}",
+                    "12:00:00.000003 IP 127.0.0.1.51000 > "
+                    f"127.0.0.1.45000: Flags [.], ack {client_ack}",
+                ))
+
+                flow = classify_flows(parse_tcpdump(raw))[0]
+
+                self.assertEqual(flow["classification"], "unclassified")
+                self.assertEqual(flow["handshake_ack_validation"], "mismatched")
+
+    def test_handshake_marks_missing_sequence_metadata_unavailable(self):
+        raw = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S]",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.]",
+            "12:00:00.000003 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [.]",
+        ))
+
+        flow = classify_flows(parse_tcpdump(raw))[0]
+
+        self.assertEqual(flow["classification"], "handshake")
+        self.assertEqual(flow["handshake_ack_validation"], "unavailable")
+
+    def test_handshake_acknowledgements_accept_tcp_sequence_wrap(self):
+        raw = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S], seq 4294967295",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.], seq 4294967295, ack 0",
+            "12:00:00.000003 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [.], ack 0",
+        ))
+
+        flow = classify_flows(parse_tcpdump(raw))[0]
+
+        self.assertEqual(flow["classification"], "handshake")
+        self.assertEqual(flow["handshake_ack_validation"], "validated")
 
     def test_closed_fixture_is_refusal(self):
         events = parse_tcpdump((FIXTURES / "closed.txt").read_text())
@@ -294,6 +343,10 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertEqual(
             [flow["classification"] for flow in flows],
             ["handshake", "refusal", "handshake", "refusal"],
+        )
+        self.assertEqual(
+            [flow["handshake_ack_validation"] for flow in flows],
+            ["unavailable", "not_applicable", "unavailable", "not_applicable"],
         )
         self.assertEqual(
             summarize_flows(flows),

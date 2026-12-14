@@ -146,6 +146,13 @@ numerically checked. A plain directional `RST` has no acknowledgement field to v
 within the narrow refusal model. Neither reset form establishes why the target rejected the
 connection.
 
+Handshake flow output applies the same evidence-strength model through
+`handshake_ack_validation`. `validated` requires the server SYN-ACK to acknowledge the client SYN
+and the final client ACK to acknowledge the server SYN, including sequence wrap. A numeric conflict
+makes the flow `unclassified`; removed or absent sequence metadata is `unavailable` and retains only
+the flags-and-direction handshake conclusion. This field checks packet consistency, not whether the
+capture is complete or authentic.
+
 Within one input, timestamps must use either the time-of-day form or the full-date form consistently
 and must be non-decreasing. Equal timestamps remain valid because capture resolution can be coarser
 than packet arrival order. A backward timestamp fails closed instead of allowing pasted or reordered
