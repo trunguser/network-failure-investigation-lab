@@ -403,6 +403,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Correlate socket JSON with sanitized tcpdump text")
     parser.add_argument("socket_json")
     parser.add_argument("tcpdump_text")
+    parser.add_argument("--require-ack-validation", action="store_true")
     args = parser.parse_args(argv)
     try:
         report = load_socket_report(read_evidence_text(args.socket_json, "socket report"))
@@ -418,6 +419,14 @@ def main(argv=None):
             "evidence set is not closed: "
             f"{result['unmatched_count']} unverified observation(s), "
             f"{result['unused_flow_count']} unused packet flow(s)"
+        )
+    if args.require_ack_validation and not result["ack_validation_complete"]:
+        counts = result["ack_validation_counts"]
+        raise SystemExit(
+            "ACK validation is incomplete: "
+            f"{counts['unavailable']} unavailable, "
+            f"{counts['mismatched']} mismatched, "
+            f"{counts['unattributed']} unattributed observation(s)"
         )
 
 

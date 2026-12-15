@@ -122,6 +122,12 @@ RST is `not_applicable` because no acknowledgement field exists and does not by 
 flag false. The separate closure and ACK-completeness flags prevent either property from standing in
 for the other.
 
+The CLI keeps ACK completeness as an opt-in enforcement policy. `--require-ack-validation` exits
+non-zero when the evidence set is closed but numerical ACK validation is incomplete. Without the
+flag, the command preserves flags-and-direction workflows and reports the weaker status in JSON.
+Correlation closure is evaluated before strict ACK enforcement, keeping missing or ambiguous flows
+distinct from sanitized-away sequence metadata.
+
 Correlation also enforces evidence-set closure. A successful result requires every observation to
 be `matched` and every parsed flow to be consumed exactly once. Packet flows with another source or
 destination remain unused rather than being attached to the nearest observation. Any unused flow
