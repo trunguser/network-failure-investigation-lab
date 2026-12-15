@@ -367,6 +367,24 @@ def correlate(report, flows):
         if flow_index not in consumed
     ]
     unused_flow_count = len(unused_packet_flows)
+    ack_validation_counts = {
+        validation: sum(
+            (item["packet_ack_validation"] or "unattributed") == validation
+            for item in results
+        )
+        for validation in (
+            "validated",
+            "mismatched",
+            "unavailable",
+            "not_applicable",
+            "unattributed",
+        )
+    }
+    evidence_complete = status_counts["matched"] == len(results) and unused_flow_count == 0
+    ack_validation_complete = evidence_complete and all(
+        ack_validation_counts[validation] == 0
+        for validation in ("mismatched", "unavailable", "unattributed")
+    )
     return {
         "observation_count": len(results),
         "matched_count": status_counts["matched"],
@@ -374,7 +392,9 @@ def correlate(report, flows):
         "status_counts": status_counts,
         "unused_flow_count": unused_flow_count,
         "unused_packet_flows": unused_packet_flows,
-        "evidence_complete": status_counts["matched"] == len(results) and unused_flow_count == 0,
+        "ack_validation_counts": ack_validation_counts,
+        "ack_validation_complete": ack_validation_complete,
+        "evidence_complete": evidence_complete,
         "correlations": results,
     }
 
