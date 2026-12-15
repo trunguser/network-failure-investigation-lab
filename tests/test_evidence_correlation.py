@@ -492,13 +492,85 @@ class EvidenceCorrelationTests(unittest.TestCase):
             packet_file.write(packet_text)
             packet_file.flush()
             completed = subprocess.run(
-                [sys.executable, "evidence_correlation.py", socket_file.name, packet_file.name],
+                [
+                    sys.executable,
+                    "evidence_correlation.py",
+                    socket_file.name,
+                    packet_file.name,
+                    "--require-ack-validation",
+                ],
                 capture_output=True,
                 text=True,
                 check=False,
             )
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("0 unverified observation(s), 1 unused packet flow(s)", completed.stderr)
+
+    def run_correlation_cli(self, packet_text, *options):
+        with (
+            tempfile.NamedTemporaryFile("w", encoding="utf-8") as socket_file,
+            tempfile.NamedTemporaryFile("w", encoding="utf-8") as packet_file,
+        ):
+            json.dump(self.report, socket_file)
+            socket_file.flush()
+            packet_file.write(packet_text)
+            packet_file.flush()
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "evidence_correlation.py",
+                    socket_file.name,
+                    packet_file.name,
+                    *options,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+    def test_cli_strict_ack_validation_rejects_unavailable_metadata(self):
+        packet_text = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S]",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.]",
+            "12:00:00.000003 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [.]",
+            "12:00:01.000001 IP 127.0.0.1.51001 > "
+            "127.0.0.1.45000: Flags [S]",
+            "12:00:01.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51001: Flags [R.]",
+        ))
+
+        default = self.run_correlation_cli(packet_text)
+        strict = self.run_correlation_cli(packet_text, "--require-ack-validation")
+
+        self.assertEqual(default.returncode, 0)
+        self.assertFalse(json.loads(default.stdout)["ack_validation_complete"])
+        self.assertNotEqual(strict.returncode, 0)
+        self.assertIn("2 unavailable", strict.stderr)
+
+    def test_cli_strict_ack_validation_accepts_validated_metadata(self):
+        packet_text = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S], seq 100",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.], seq 200, ack 101",
+            "12:00:00.000003 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [.], ack 201",
+            "12:00:01.000001 IP 127.0.0.1.51001 > "
+            "127.0.0.1.45000: Flags [S], seq 300",
+            "12:00:01.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51001: Flags [R.], ack 301",
+        ))
+
+        completed = self.run_correlation_cli(
+            packet_text,
+            "--require-ack-validation",
+        )
+
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(json.loads(completed.stdout)["ack_validation_complete"])
 
 
 if __name__ == "__main__":

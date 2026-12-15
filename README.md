@@ -102,6 +102,20 @@ them by directional flow identity:
 python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt
 ```
 
+For an evidence set that must retain numerically validated handshake and reset acknowledgements,
+enable the opt-in strict policy:
+
+```bash
+python3 evidence_correlation.py socket-run.json sanitized-tcpdump.txt \
+  --require-ack-validation
+```
+
+The default command remains suitable for deliberately minimized captures and can succeed with
+`ack_validation_complete: false`. Strict mode exits non-zero after printing the correlation JSON
+when ACK validation is unavailable, mismatched, or unattributed. Evidence-set closure is checked
+first, so a missing or ambiguous flow is still reported as a correlation failure rather than being
+masked by the stronger policy.
+
 The correlator accepts both the open-versus-closed report and the application-response-timeout
 report. For the latter, a successful connect followed by a response timeout expects packet evidence
 of a completed TCP handshake. That match supports “TCP connected before the application wait
