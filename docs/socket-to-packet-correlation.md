@@ -108,6 +108,13 @@ the conflict can be inspected. `missing` and `ambiguous` results return an empty
 claiming that any one packet sequence is the evidence. These line numbers are audit references, not
 proof that the socket report and capture share a clock or execution provenance.
 
+Correlation carries the selected flow's ACK evidence strength into
+`packet_ack_validation_type` and `packet_ack_validation`. This prevents a `matched` result based on
+sanitized flags and direction from being mistaken for a numerically validated sequence. Missing or
+ambiguous results use null values because the correlator has no unique packet flow to attribute.
+These fields do not change evidence-set closure: `evidence_complete` means all observations and
+flows correlate uniquely, not that every optional packet field was retained.
+
 Correlation also enforces evidence-set closure. A successful result requires every observation to
 be `matched` and every parsed flow to be consumed exactly once. Packet flows with another source or
 destination remain unused rather than being attached to the nearest observation. Any unused flow

@@ -134,6 +134,12 @@ For a unique candidate, `packet_event_line_numbers` identifies the exact records
 lines in either state would manufacture a specific evidence link that the input does not support.
 Line references improve auditability; they do not establish capture provenance or clock alignment.
 
+For a unique candidate, correlation also exposes `packet_ack_validation_type` (`handshake` or
+`reset`) and `packet_ack_validation` (`validated`, `mismatched`, `unavailable`, or
+`not_applicable`). Missing and ambiguous correlations leave both fields null because no single flow
+was selected. `matched` and `evidence_complete` continue to describe classification and evidence-set
+closure; they do not imply that sequence metadata survived sanitization or was numerically checked.
+
 The command exits non-zero unless every observation is `matched`. It accepts only reports targeting
 `127.0.0.1`. Malformed packet-like lines fail closed without echoing their raw contents.
 

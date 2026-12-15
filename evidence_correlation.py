@@ -264,6 +264,20 @@ def expected_classification(observation):
     return None
 
 
+def flow_ack_validation(flow):
+    handshake = flow["handshake_ack_validation"]
+    reset = flow["reset_ack_validation"]
+    if handshake != "not_applicable":
+        return "handshake", handshake
+    if reset != "not_applicable":
+        return "reset", reset
+    if flow["classification"] == "handshake":
+        return "handshake", "not_applicable"
+    if flow["classification"] == "refusal":
+        return "reset", "not_applicable"
+    return None, "not_applicable"
+
+
 def correlate(report, flows):
     observations = validate_socket_report(report)
     destination_port = report["parameters"]["port"]
@@ -285,6 +299,8 @@ def correlate(report, flows):
         expected = expected_classification(observation)
         observed = None
         packet_event_line_numbers = []
+        packet_ack_validation_type = None
+        packet_ack_validation = None
         ambiguity_reason = None
         flow_index = None
         if not candidates:
@@ -300,6 +316,7 @@ def correlate(report, flows):
                 ambiguity_reason = "flow_already_consumed"
             else:
                 consumed.add(flow_index)
+                packet_ack_validation_type, packet_ack_validation = flow_ack_validation(flow)
                 packet_event_line_numbers = [
                     event["line_number"] for event in flow["events"]
                 ]
@@ -322,6 +339,8 @@ def correlate(report, flows):
             "expected_packet_classification": expected,
             "observed_packet_classification": observed,
             "packet_event_line_numbers": packet_event_line_numbers,
+            "packet_ack_validation_type": packet_ack_validation_type,
+            "packet_ack_validation": packet_ack_validation,
             "status": status,
             "ambiguity_reason": ambiguity_reason,
             "matched": status == "matched",
@@ -341,6 +360,8 @@ def correlate(report, flows):
             "packet_event_line_numbers": [
                 event["line_number"] for event in flow["events"]
             ],
+            "packet_ack_validation_type": flow_ack_validation(flow)[0],
+            "packet_ack_validation": flow_ack_validation(flow)[1],
         }
         for flow_index, flow in enumerate(flows)
         if flow_index not in consumed

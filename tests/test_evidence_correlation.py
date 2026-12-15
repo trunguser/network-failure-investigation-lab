@@ -26,16 +26,30 @@ def observation(phase, attempt, source_port, outcome, errno_name=None):
     }
 
 
-def flow(source_port, destination_port, classification, reverse=False, line_numbers=()):
+def flow(
+    source_port,
+    destination_port,
+    classification,
+    reverse=False,
+    line_numbers=(),
+    ack_validation="unavailable",
+):
     source = f"127.0.0.1.{source_port}"
     destination = f"127.0.0.1.{destination_port}"
     if reverse:
         source, destination = destination, source
+    validation_type = "handshake" if classification == "handshake" else "reset"
     return {
         "endpoints": sorted((source, destination)),
         "initiator": source,
         "responder": destination,
         "classification": classification,
+        "handshake_ack_validation": (
+            ack_validation if validation_type == "handshake" else "not_applicable"
+        ),
+        "reset_ack_validation": (
+            ack_validation if validation_type == "reset" else "not_applicable"
+        ),
         "events": [{"line_number": number} for number in line_numbers],
     }
 
@@ -82,7 +96,13 @@ class EvidenceCorrelationTests(unittest.TestCase):
             self.report[phase] = summarize(self.report["observations"][phase])
 
     def test_exact_unique_match(self):
-        self.flows[0] = flow(51000, 45000, "handshake", line_numbers=(3, 4, 5))
+        self.flows[0] = flow(
+            51000,
+            45000,
+            "handshake",
+            line_numbers=(3, 4, 5),
+            ack_validation="validated",
+        )
         self.flows[1] = flow(51001, 45000, "refusal", line_numbers=(6, 7))
         result = correlate(self.report, self.flows)
         self.assertEqual(result["matched_count"], 2)
@@ -93,6 +113,20 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(
             result["correlations"][0]["packet_event_line_numbers"],
             [3, 4, 5],
+        )
+        self.assertEqual(
+            (
+                result["correlations"][0]["packet_ack_validation_type"],
+                result["correlations"][0]["packet_ack_validation"],
+            ),
+            ("handshake", "validated"),
+        )
+        self.assertEqual(
+            (
+                result["correlations"][1]["packet_ack_validation_type"],
+                result["correlations"][1]["packet_ack_validation"],
+            ),
+            ("reset", "unavailable"),
         )
 
     def response_report(self, observation=None):
@@ -222,6 +256,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 "initiator": "127.0.0.1.51000",
                 "responder": "127.0.0.1.45001",
                 "packet_event_line_numbers": [1, 2, 3],
+                "packet_ack_validation_type": "handshake",
+                "packet_ack_validation": "unavailable",
             }],
         )
         self.assertFalse(result["evidence_complete"])
@@ -232,6 +268,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
             "initiator": None,
             "responder": None,
             "classification": "unclassified",
+            "handshake_ack_validation": "not_applicable",
+            "reset_ack_validation": "not_applicable",
             "events": [{"line_number": 9}],
         }
 
@@ -245,6 +283,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 "initiator": None,
                 "responder": None,
                 "packet_event_line_numbers": [9],
+                "packet_ack_validation_type": None,
+                "packet_ack_validation": "not_applicable",
             }],
         )
         self.assertFalse(result["evidence_complete"])
@@ -259,6 +299,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
         )
         self.assertFalse(result["evidence_complete"])
         self.assertEqual(result["correlations"][0]["packet_event_line_numbers"], [])
+        self.assertIsNone(result["correlations"][0]["packet_ack_validation_type"])
+        self.assertIsNone(result["correlations"][0]["packet_ack_validation"])
 
     def test_wrong_packet_direction_does_not_match(self):
         result = correlate(self.report, [flow(51000, 45000, "handshake", reverse=True), self.flows[1]])
@@ -269,6 +311,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["correlations"][1]["status"], "missing")
         self.assertIsNone(result["correlations"][1]["observed_packet_classification"])
         self.assertEqual(result["correlations"][1]["packet_event_line_numbers"], [])
+        self.assertIsNone(result["correlations"][1]["packet_ack_validation_type"])
+        self.assertIsNone(result["correlations"][1]["packet_ack_validation"])
         self.assertFalse(result["evidence_complete"])
 
     def test_classification_conflict_is_mismatched(self):
