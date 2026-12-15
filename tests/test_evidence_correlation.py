@@ -109,6 +109,17 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["unmatched_count"], 0)
         self.assertEqual(result["status_counts"]["matched"], 2)
         self.assertTrue(result["evidence_complete"])
+        self.assertEqual(
+            result["ack_validation_counts"],
+            {
+                "validated": 1,
+                "mismatched": 0,
+                "unavailable": 1,
+                "not_applicable": 0,
+                "unattributed": 0,
+            },
+        )
+        self.assertFalse(result["ack_validation_complete"])
         self.assertIsNone(result["correlations"][0]["ambiguity_reason"])
         self.assertEqual(
             result["correlations"][0]["packet_event_line_numbers"],
@@ -128,6 +139,18 @@ class EvidenceCorrelationTests(unittest.TestCase):
             ),
             ("reset", "unavailable"),
         )
+
+    def test_ack_validation_completeness_is_separate_from_evidence_closure(self):
+        flows = [
+            flow(51000, 45000, "handshake", ack_validation="validated"),
+            flow(51001, 45000, "refusal", ack_validation="validated"),
+        ]
+
+        result = correlate(self.report, flows)
+
+        self.assertTrue(result["evidence_complete"])
+        self.assertTrue(result["ack_validation_complete"])
+        self.assertEqual(result["ack_validation_counts"]["validated"], 2)
 
     def response_report(self, observation=None):
         return {
@@ -314,6 +337,8 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertIsNone(result["correlations"][1]["packet_ack_validation_type"])
         self.assertIsNone(result["correlations"][1]["packet_ack_validation"])
         self.assertFalse(result["evidence_complete"])
+        self.assertEqual(result["ack_validation_counts"]["unattributed"], 1)
+        self.assertFalse(result["ack_validation_complete"])
 
     def test_classification_conflict_is_mismatched(self):
         result = correlate(

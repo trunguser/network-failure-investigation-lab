@@ -140,6 +140,13 @@ For a unique candidate, correlation also exposes `packet_ack_validation_type` (`
 was selected. `matched` and `evidence_complete` continue to describe classification and evidence-set
 closure; they do not imply that sequence metadata survived sanitization or was numerically checked.
 
+Top-level `ack_validation_counts` reports `validated`, `mismatched`, `unavailable`,
+`not_applicable`, and `unattributed` observations. `ack_validation_complete` is true only when the
+evidence set is closed and no correlated observation is mismatched, unavailable, or unattributed.
+A plain RST can be `not_applicable` without making ACK validation incomplete because it has no ACK
+field. This flag is deliberately separate from `evidence_complete`: a closed flags-and-direction
+evidence set can still lack the sequence metadata required for numerical validation.
+
 The command exits non-zero unless every observation is `matched`. It accepts only reports targeting
 `127.0.0.1`. Malformed packet-like lines fail closed without echoing their raw contents.
 

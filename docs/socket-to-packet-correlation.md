@@ -115,6 +115,13 @@ ambiguous results use null values because the correlator has no unique packet fl
 These fields do not change evidence-set closure: `evidence_complete` means all observations and
 flows correlate uniquely, not that every optional packet field was retained.
 
+For automation, `ack_validation_counts` aggregates `validated`, `mismatched`, `unavailable`,
+`not_applicable`, and `unattributed` correlation outcomes. `ack_validation_complete` additionally
+requires a closed evidence set with no mismatched, unavailable, or unattributed observation. A plain
+RST is `not_applicable` because no acknowledgement field exists and does not by itself make this
+flag false. The separate closure and ACK-completeness flags prevent either property from standing in
+for the other.
+
 Correlation also enforces evidence-set closure. A successful result requires every observation to
 be `matched` and every parsed flow to be consumed exactly once. Packet flows with another source or
 destination remain unused rather than being attached to the nearest observation. Any unused flow
