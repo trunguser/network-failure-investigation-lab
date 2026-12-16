@@ -5,7 +5,7 @@ import json
 import math
 
 from evidence_io import read_evidence_text
-from packet_evidence import classify_flows, parse_tcpdump
+from packet_evidence import classify_flows, flow_ack_validation, parse_tcpdump
 from tcp_lab import (
     MAX_ATTEMPTS,
     MAX_RESPONSE_EXPERIMENT_SECONDS,
@@ -262,20 +262,6 @@ def expected_classification(observation):
     if outcome == "error" and errno_name == "ECONNREFUSED":
         return "refusal"
     return None
-
-
-def flow_ack_validation(flow):
-    handshake = flow["handshake_ack_validation"]
-    reset = flow["reset_ack_validation"]
-    if handshake != "not_applicable":
-        return "handshake", handshake
-    if reset != "not_applicable":
-        return "reset", reset
-    if flow["classification"] == "handshake":
-        return "handshake", "not_applicable"
-    if flow["classification"] == "refusal":
-        return "reset", "not_applicable"
-    return None, "not_applicable"
 
 
 def correlate(report, flows):

@@ -246,11 +246,42 @@ def classify_flows(events):
     return flows
 
 
+def flow_ack_validation(flow):
+    handshake = flow["handshake_ack_validation"]
+    reset = flow["reset_ack_validation"]
+    if handshake != "not_applicable":
+        return "handshake", handshake
+    if reset != "not_applicable":
+        return "reset", reset
+    if flow["classification"] == "handshake":
+        return "handshake", "not_applicable"
+    if flow["classification"] == "refusal":
+        return "reset", "not_applicable"
+    return None, "not_applicable"
+
+
 def summarize_flows(flows):
     counts = {name: 0 for name in ("handshake", "refusal", "unclassified")}
     for flow in flows:
         counts[flow["classification"]] += 1
-    return {"flow_count": len(flows), "classification_counts": counts}
+    ack_validation_counts = {
+        validation: sum(
+            flow_ack_validation(flow)[1] == validation
+            for flow in flows
+        )
+        for validation in ("validated", "mismatched", "unavailable", "not_applicable")
+    }
+    ack_validation_complete = bool(flows) and all(
+        flow["classification"] != "unclassified"
+        and flow_ack_validation(flow)[1] in {"validated", "not_applicable"}
+        for flow in flows
+    )
+    return {
+        "flow_count": len(flows),
+        "classification_counts": counts,
+        "ack_validation_counts": ack_validation_counts,
+        "ack_validation_complete": ack_validation_complete,
+    }
 
 
 def non_negative(value):
@@ -265,6 +296,7 @@ def main(argv=None):
     parser.add_argument("path", help="path to sanitized tcpdump text")
     parser.add_argument("--expect-handshakes", type=non_negative)
     parser.add_argument("--expect-refusals", type=non_negative)
+    parser.add_argument("--require-ack-validation", action="store_true")
     args = parser.parse_args(argv)
     if (args.expect_handshakes is None) != (args.expect_refusals is None):
         parser.error("handshake and refusal expectations must be supplied together")
@@ -288,6 +320,14 @@ def main(argv=None):
     }
     if mismatches:
         raise SystemExit("packet evidence count mismatch: " + json.dumps(mismatches, sort_keys=True))
+    if args.require_ack_validation and not summary["ack_validation_complete"]:
+        counts = summary["ack_validation_counts"]
+        raise SystemExit(
+            "packet ACK validation is incomplete: "
+            f"{counts['unavailable']} unavailable, "
+            f"{counts['mismatched']} mismatched, "
+            f"{summary['classification_counts']['unclassified']} unclassified flow(s)"
+        )
 
 
 if __name__ == "__main__":

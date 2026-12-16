@@ -173,6 +173,12 @@ makes the flow `unclassified`; removed or absent sequence metadata is `unavailab
 the flags-and-direction handshake conclusion. This field checks packet consistency, not whether the
 capture is complete or authentic.
 
+The standalone parser summarizes these states in `ack_validation_counts` and
+`ack_validation_complete`. Its optional `--require-ack-validation` policy rejects unavailable or
+mismatched ACK metadata, any unclassified flow, and an empty evidence set. Default parsing remains
+non-strict so a deliberately minimized capture can still support flags-and-direction analysis while
+reporting that stronger numerical validation is incomplete.
+
 Within one input, timestamps must use either the time-of-day form or the full-date form consistently
 and must be non-decreasing. Equal timestamps remain valid because capture resolution can be coarser
 than packet arrival order. A backward timestamp fails closed instead of allowing pasted or reordered
