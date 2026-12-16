@@ -52,6 +52,17 @@ python3 packet_evidence.py tests/fixtures/listening.txt
 python3 packet_evidence.py tests/fixtures/closed.txt
 ```
 
+Standalone packet inspection also reports ACK validation strength. To reject missing sequence
+metadata, conflicting acknowledgements, unclassified flows, or an empty evidence set, enable the
+opt-in strict policy:
+
+```bash
+python3 packet_evidence.py sanitized-tcpdump.txt --require-ack-validation
+```
+
+The default parser remains compatible with intentionally minimized evidence and records
+`ack_validation_complete: false` instead of failing solely because sequence numbers were removed.
+
 For reviewed evidence, assert the expected number of independent flows:
 
 ```bash

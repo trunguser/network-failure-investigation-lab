@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -353,8 +354,69 @@ class PacketEvidenceTests(unittest.TestCase):
             {
                 "flow_count": 4,
                 "classification_counts": {"handshake": 2, "refusal": 2, "unclassified": 0},
+                "ack_validation_counts": {
+                    "validated": 0,
+                    "mismatched": 0,
+                    "unavailable": 4,
+                    "not_applicable": 0,
+                },
+                "ack_validation_complete": False,
             },
         )
+
+    def test_packet_cli_strict_ack_validation_rejects_sanitized_evidence(self):
+        path = Path(__file__).parents[1] / "docs" / "evidence" / "macos-loopback-2026-12-07.txt"
+
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "packet_evidence.py",
+                str(path),
+                "--require-ack-validation",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("4 unavailable", completed.stderr)
+        self.assertFalse(json.loads(completed.stdout)["summary"]["ack_validation_complete"])
+
+    def test_packet_cli_strict_ack_validation_accepts_validated_fixture(self):
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "packet_evidence.py",
+                str(FIXTURES / "listening.txt"),
+                "--require-ack-validation",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(completed.returncode, 0)
+        summary = json.loads(completed.stdout)["summary"]
+        self.assertTrue(summary["ack_validation_complete"])
+        self.assertEqual(summary["ack_validation_counts"]["validated"], 1)
+
+    def test_packet_cli_strict_ack_validation_rejects_empty_evidence(self):
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as fixture:
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "packet_evidence.py",
+                    fixture.name,
+                    "--require-ack-validation",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("packet ACK validation is incomplete", completed.stderr)
 
     def test_cli_rejects_evidence_count_mismatch(self):
         completed = subprocess.run(
@@ -366,6 +428,7 @@ class PacketEvidenceTests(unittest.TestCase):
                 "2",
                 "--expect-refusals",
                 "0",
+                "--require-ack-validation",
             ],
             capture_output=True,
             text=True,
