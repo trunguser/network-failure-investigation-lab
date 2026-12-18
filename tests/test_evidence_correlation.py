@@ -5,7 +5,12 @@ import sys
 import tempfile
 import unittest
 
-from evidence_correlation import correlate, load_socket_report, validate_socket_report
+from evidence_correlation import (
+    correlate,
+    evaluate_policy,
+    load_socket_report,
+    validate_socket_report,
+)
 from tcp_lab import (
     MAX_ATTEMPTS,
     MAX_RESPONSE_EXPERIMENT_SECONDS,
@@ -151,6 +156,17 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertTrue(result["evidence_complete"])
         self.assertTrue(result["ack_validation_complete"])
         self.assertEqual(result["ack_validation_counts"]["validated"], 2)
+
+    def test_policy_reports_closure_and_ack_failures_together(self):
+        result = correlate(self.report, self.flows[:1])
+
+        policy = evaluate_policy(result, require_ack_validation=True)
+
+        self.assertFalse(policy["passed"])
+        self.assertEqual(
+            [failure["code"] for failure in policy["failures"]],
+            ["evidence_set_not_closed", "ack_validation_incomplete"],
+        )
 
     def response_report(self, observation=None):
         return {
@@ -505,6 +521,11 @@ class EvidenceCorrelationTests(unittest.TestCase):
             )
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("0 unverified observation(s), 1 unused packet flow(s)", completed.stderr)
+        policy = json.loads(completed.stdout)["policy"]
+        self.assertEqual(
+            [failure["code"] for failure in policy["failures"]],
+            ["evidence_set_not_closed", "ack_validation_incomplete"],
+        )
 
     def run_correlation_cli(self, packet_text, *options):
         with (

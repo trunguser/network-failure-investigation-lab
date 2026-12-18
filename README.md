@@ -84,6 +84,12 @@ initiating SYN sequence number, including 32-bit sequence wrap; a conflict is `u
 `reset_ack_validation` distinguishes `validated`, `mismatched`, `unavailable`, and
 `not_applicable`, so sanitized evidence with removed sequence numbers does not imply numerical ACK
 validation. A plain directional `RST` remains supported because it has no ACK field to validate.
+
+The JSON output includes a `policy` object for automation. `passed` is the combined decision,
+`requirements` records the active count and ACK rules, and `failures` contains stable codes with
+bounded details. Packet inspection can report `classification_count_mismatch` and
+`ack_validation_incomplete` together; callers do not need to infer policy state from human-readable
+stderr. A policy failure still returns a non-zero exit status.
 Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
 and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
 downgraded to a supported event. Packet records must occupy the complete input line and begin with
@@ -184,6 +190,11 @@ matched. `unused_packet_flows` identifies each remaining flow by its classificat
 endpoints when known, and sanitized packet line references. An orphan sequence without an opening
 SYN retains null directional endpoints rather than inventing an initiator. This closure check detects
 a mixed capture; it does not prove that two otherwise consistent files came from the same execution.
+
+Correlation output also includes a `policy` object. Its failure codes are
+`evidence_set_not_closed` and `ack_validation_incomplete`; both are retained when both boundaries
+fail. The existing evidence and ACK summaries remain unchanged, while the policy object gives CI
+and local scripts one structured decision surface instead of requiring stderr parsing.
 
 Before matching, the correlator validates the application report fields it relies on: experiment,
 loopback parameters, positive finite timeout, attempts per phase, sequential attempt indexes,

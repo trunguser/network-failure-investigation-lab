@@ -293,6 +293,52 @@ def non_negative(value):
     return parsed
 
 
+def evaluate_policy(
+    summary,
+    expected_handshakes=None,
+    expected_refusals=None,
+    require_ack_validation=False,
+):
+    expected = {
+        "handshake": expected_handshakes,
+        "refusal": expected_refusals,
+    }
+    if expected_handshakes is not None:
+        expected["unclassified"] = 0
+    mismatches = {
+        name: {
+            "expected": count,
+            "observed": summary["classification_counts"][name],
+        }
+        for name, count in expected.items()
+        if count is not None and summary["classification_counts"][name] != count
+    }
+    failures = []
+    if mismatches:
+        failures.append({
+            "code": "classification_count_mismatch",
+            "details": {"mismatches": mismatches},
+        })
+    if require_ack_validation and not summary["ack_validation_complete"]:
+        failures.append({
+            "code": "ack_validation_incomplete",
+            "details": {
+                "ack_validation_counts": summary["ack_validation_counts"],
+                "unclassified_flow_count": summary["classification_counts"][
+                    "unclassified"
+                ],
+            },
+        })
+    return {
+        "passed": not failures,
+        "requirements": {
+            "expected_classification_counts": expected,
+            "ack_validation_required": require_ack_validation,
+        },
+        "failures": failures,
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Parse sanitized loopback tcpdump text")
     parser.add_argument("path", help="path to sanitized tcpdump text")
@@ -308,21 +354,20 @@ def main(argv=None):
         parser.error(str(error))
     flows = classify_flows(events)
     summary = summarize_flows(flows)
-    print(json.dumps({"summary": summary, "flows": flows}, indent=2))
-    expected = {
-        "handshake": args.expect_handshakes,
-        "refusal": args.expect_refusals,
-    }
-    if args.expect_handshakes is not None:
-        expected["unclassified"] = 0
-    mismatches = {
-        name: {"expected": count, "observed": summary["classification_counts"][name]}
-        for name, count in expected.items()
-        if count is not None and summary["classification_counts"][name] != count
-    }
-    if mismatches:
+    policy = evaluate_policy(
+        summary,
+        args.expect_handshakes,
+        args.expect_refusals,
+        args.require_ack_validation,
+    )
+    print(json.dumps({"summary": summary, "policy": policy, "flows": flows}, indent=2))
+    failures = {failure["code"]: failure for failure in policy["failures"]}
+    if "classification_count_mismatch" in failures:
+        mismatches = failures["classification_count_mismatch"]["details"][
+            "mismatches"
+        ]
         raise SystemExit("packet evidence count mismatch: " + json.dumps(mismatches, sort_keys=True))
-    if args.require_ack_validation and not summary["ack_validation_complete"]:
+    if "ack_validation_incomplete" in failures:
         counts = summary["ack_validation_counts"]
         raise SystemExit(
             "packet ACK validation is incomplete: "

@@ -9,6 +9,7 @@ from packet_evidence import (
     classify_flags,
     classify_flows,
     classify_sequence,
+    evaluate_policy,
     parse_tcpdump,
     summarize_flows,
 )
@@ -395,7 +396,36 @@ class PacketEvidenceTests(unittest.TestCase):
 
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("4 unavailable", completed.stderr)
-        self.assertFalse(json.loads(completed.stdout)["summary"]["ack_validation_complete"])
+        output = json.loads(completed.stdout)
+        self.assertFalse(output["summary"]["ack_validation_complete"])
+        self.assertEqual(
+            [failure["code"] for failure in output["policy"]["failures"]],
+            ["ack_validation_incomplete"],
+        )
+
+    def test_policy_reports_all_active_failures(self):
+        summary = {
+            "classification_counts": {
+                "handshake": 1,
+                "refusal": 0,
+                "unclassified": 1,
+            },
+            "ack_validation_counts": {
+                "validated": 0,
+                "mismatched": 0,
+                "unavailable": 1,
+                "not_applicable": 1,
+            },
+            "ack_validation_complete": False,
+        }
+
+        policy = evaluate_policy(summary, 2, 0, True)
+
+        self.assertFalse(policy["passed"])
+        self.assertEqual(
+            [failure["code"] for failure in policy["failures"]],
+            ["classification_count_mismatch", "ack_validation_incomplete"],
+        )
 
     def test_packet_cli_strict_ack_validation_accepts_validated_fixture(self):
         completed = subprocess.run(

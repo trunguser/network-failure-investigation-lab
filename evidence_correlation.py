@@ -385,6 +385,31 @@ def correlate(report, flows):
     }
 
 
+def evaluate_policy(result, require_ack_validation=False):
+    failures = []
+    if not result["evidence_complete"]:
+        failures.append({
+            "code": "evidence_set_not_closed",
+            "details": {
+                "unmatched_observation_count": result["unmatched_count"],
+                "unused_packet_flow_count": result["unused_flow_count"],
+            },
+        })
+    if require_ack_validation and not result["ack_validation_complete"]:
+        failures.append({
+            "code": "ack_validation_incomplete",
+            "details": {"ack_validation_counts": result["ack_validation_counts"]},
+        })
+    return {
+        "passed": not failures,
+        "requirements": {
+            "evidence_set_closed": True,
+            "ack_validation_required": require_ack_validation,
+        },
+        "failures": failures,
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Correlate socket JSON with sanitized tcpdump text")
     parser.add_argument("socket_json")
@@ -399,14 +424,17 @@ def main(argv=None):
         result = correlate(report, flows)
     except ValueError as error:
         parser.error(f"invalid evidence input: {error}")
+    policy = evaluate_policy(result, args.require_ack_validation)
+    result["policy"] = policy
     print(json.dumps(result, indent=2))
-    if not result["evidence_complete"]:
+    failures = {failure["code"]: failure for failure in policy["failures"]}
+    if "evidence_set_not_closed" in failures:
         raise SystemExit(
             "evidence set is not closed: "
             f"{result['unmatched_count']} unverified observation(s), "
             f"{result['unused_flow_count']} unused packet flow(s)"
         )
-    if args.require_ack_validation and not result["ack_validation_complete"]:
+    if "ack_validation_incomplete" in failures:
         counts = result["ack_validation_counts"]
         raise SystemExit(
             "ACK validation is incomplete: "
