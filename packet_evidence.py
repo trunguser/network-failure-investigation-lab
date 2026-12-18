@@ -44,10 +44,12 @@ def parse_timestamp(value, line_number):
 
 
 def parse_tcp_number(pattern, suffix, field, line_number):
-    match = pattern.search(suffix)
-    if match is None:
+    matches = list(pattern.finditer(suffix))
+    if not matches:
         return None
-    value = int(match.group("value"))
+    if len(matches) != 1:
+        raise ValueError(f"duplicate TCP {field} at line {line_number}")
+    value = int(matches[0].group("value"))
     if not 0 <= value < TCP_SEQUENCE_MODULUS:
         raise ValueError(f"invalid TCP {field} at line {line_number}")
     return value

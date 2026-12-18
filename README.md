@@ -90,6 +90,8 @@ downgraded to a supported event. Packet records must occupy the complete input l
 the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
 accepted as capture evidence. Timestamps must be valid, use one format throughout the input, and be
 non-decreasing because packet sequence classification relies on capture order.
+Each packet may contain at most one sequence number and one acknowledgement number. Duplicate TCP
+number metadata is rejected instead of selecting one value from ambiguous evidence.
 
 `RST` and `RST-ACK` terminate their candidate flow. A later packet with the same endpoints cannot be
 silently attached to the refusal; without a new `SYN`, it remains a separate unclassified sequence.
