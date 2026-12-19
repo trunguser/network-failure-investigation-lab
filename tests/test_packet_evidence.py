@@ -104,6 +104,20 @@ class PacketEvidenceTests(unittest.TestCase):
                 ):
                     parse_tcpdump(raw)
 
+    def test_parser_rejects_malformed_tcp_number_metadata(self):
+        cases = (
+            ("S", "seq 100:200", "invalid TCP sequence number at line 1"),
+            (".", "ack unavailable", "invalid TCP acknowledgement number at line 1"),
+        )
+        for flags, suffix, message in cases:
+            with self.subTest(suffix=suffix):
+                raw = (
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    f"127.0.0.1.45000: Flags [{flags}], {suffix}"
+                )
+                with self.assertRaisesRegex(ValueError, message):
+                    parse_tcpdump(raw)
+
     def test_packet_like_line_without_tcpdump_ip_marker_is_rejected(self):
         raw = "12:00:00 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
