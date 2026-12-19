@@ -39,6 +39,19 @@ class PacketEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported TCP flags at line 1"):
             parse_tcpdump(raw)
 
+    def test_parser_rejects_duplicate_flags_fields(self):
+        for second_flags in ("S", "R."):
+            with self.subTest(second_flags=second_flags):
+                raw = (
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    "127.0.0.1.45000: Flags [S], "
+                    f"Flags [{second_flags}]"
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "duplicate TCP flags field at line 1"
+                ):
+                    parse_tcpdump(raw)
+
     def test_packet_record_embedded_in_prose_is_rejected(self):
         raw = "note: 12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):

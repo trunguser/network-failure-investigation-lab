@@ -70,6 +70,8 @@ def parse_tcpdump(text):
             if "Flags [" in line or ("127.0.0.1" in line and " > " in line):
                 raise ValueError(f"malformed TCP packet evidence at line {line_number}")
             continue
+        if line.count("Flags [") != 1:
+            raise ValueError(f"duplicate TCP flags field at line {line_number}")
         current_kind, current_timestamp = parse_timestamp(match.group("timestamp"), line_number)
         if timestamp_kind is not None and current_kind != timestamp_kind:
             raise ValueError(f"inconsistent tcpdump timestamp format at line {line_number}")
