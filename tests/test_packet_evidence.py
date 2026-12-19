@@ -92,6 +92,18 @@ class PacketEvidenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     parse_tcpdump(raw)
 
+    def test_parser_rejects_acknowledgement_without_ack_flag(self):
+        for flags in ("S", "F", "R"):
+            with self.subTest(flags=flags):
+                raw = (
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    f"127.0.0.1.45000: Flags [{flags}], ack 101"
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "TCP acknowledgement without ACK flag at line 1"
+                ):
+                    parse_tcpdump(raw)
+
     def test_packet_like_line_without_tcpdump_ip_marker_is_rejected(self):
         raw = "12:00:00 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):

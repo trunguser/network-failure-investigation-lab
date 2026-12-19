@@ -82,6 +82,16 @@ def parse_tcpdump(text):
         source = f"{match.group('src_ip')}.{source_port}"
         destination = f"{match.group('dst_ip')}.{destination_port}"
         suffix = match.group("suffix")
+        sequence_number = parse_tcp_number(
+            SEQUENCE_RE, suffix, "sequence number", line_number
+        )
+        acknowledgement_number = parse_tcp_number(
+            ACKNOWLEDGEMENT_RE, suffix, "acknowledgement number", line_number
+        )
+        if "." not in match.group("flags") and acknowledgement_number is not None:
+            raise ValueError(
+                f"TCP acknowledgement without ACK flag at line {line_number}"
+            )
         events.append({
             "line_number": line_number,
             "source": source,
@@ -92,12 +102,8 @@ def parse_tcpdump(text):
             "destination_port": destination_port,
             "flags": match.group("flags"),
             "event": event,
-            "sequence_number": parse_tcp_number(
-                SEQUENCE_RE, suffix, "sequence number", line_number
-            ),
-            "acknowledgement_number": parse_tcp_number(
-                ACKNOWLEDGEMENT_RE, suffix, "acknowledgement number", line_number
-            ),
+            "sequence_number": sequence_number,
+            "acknowledgement_number": acknowledgement_number,
         })
     return events
 

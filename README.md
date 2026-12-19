@@ -98,6 +98,9 @@ accepted as capture evidence. Timestamps must be valid, use one format throughou
 non-decreasing because packet sequence classification relies on capture order.
 Each packet may contain at most one sequence number and one acknowledgement number. Duplicate TCP
 number metadata is rejected instead of selecting one value from ambiguous evidence.
+An acknowledgement number is accepted only when the packet flags include ACK. A sanitized record
+that claims `ack` metadata with `SYN`, `FIN`, or `RST` alone is internally inconsistent and fails
+before flow classification.
 
 `RST` and `RST-ACK` terminate their candidate flow. A later packet with the same endpoints cannot be
 silently attached to the refusal; without a new `SYN`, it remains a separate unclassified sequence.
