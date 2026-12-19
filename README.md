@@ -92,7 +92,9 @@ bounded details. Packet inspection can report `classification_count_mismatch` an
 stderr. A policy failure still returns a non-zero exit status.
 Flag tokens are matched exactly against `S`, `S.`, `.`, `F`, `F.`, `R`,
 and `R.`. A token containing a familiar letter plus unsupported flags is rejected rather than being
-downgraded to a supported event. Packet records must occupy the complete input line and begin with
+downgraded to a supported event. Each packet record must contain exactly one flags field; duplicate
+fields are rejected rather than selecting the first interpretation. Packet records must occupy the
+complete input line and begin with
 the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
 accepted as capture evidence. Timestamps must be valid, use one format throughout the input, and be
 non-decreasing because packet sequence classification relies on capture order.
