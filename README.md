@@ -101,6 +101,9 @@ number metadata is rejected instead of selecting one value from ambiguous eviden
 An acknowledgement number is accepted only when the packet flags include ACK. A sanitized record
 that claims `ack` metadata with `SYN`, `FIN`, or `RST` alone is internally inconsistent and fails
 before flow classification.
+Missing sequence metadata remains an explicit unavailable state, but a present `seq` or `ack` token
+must contain one decimal value in the TCP sequence space. Ranges, labels, and other malformed values
+are rejected rather than silently treated as sanitized-away metadata.
 
 `RST` and `RST-ACK` terminate their candidate flow. A later packet with the same endpoints cannot be
 silently attached to the refusal; without a new `SYN`, it remains a separate unclassified sequence.

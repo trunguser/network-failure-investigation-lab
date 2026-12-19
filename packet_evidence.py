@@ -17,6 +17,8 @@ PACKET_RE = re.compile(
 
 SEQUENCE_RE = re.compile(r"(?:^|,\s*)seq (?P<value>\d+)(?=,|$)")
 ACKNOWLEDGEMENT_RE = re.compile(r"(?:^|,\s*)ack (?P<value>\d+)(?=,|$)")
+SEQUENCE_MARKER_RE = re.compile(r"(?:^|,\s*)seq\b")
+ACKNOWLEDGEMENT_MARKER_RE = re.compile(r"(?:^|,\s*)ack\b")
 TCP_SEQUENCE_MODULUS = 2 ** 32
 
 SUPPORTED_FLAGS = {
@@ -43,12 +45,15 @@ def parse_timestamp(value, line_number):
         raise ValueError(f"invalid tcpdump timestamp at line {line_number}") from error
 
 
-def parse_tcp_number(pattern, suffix, field, line_number):
-    matches = list(pattern.finditer(suffix))
-    if not matches:
+def parse_tcp_number(pattern, marker_pattern, suffix, field, line_number):
+    markers = list(marker_pattern.finditer(suffix))
+    if not markers:
         return None
-    if len(matches) != 1:
+    if len(markers) != 1:
         raise ValueError(f"duplicate TCP {field} at line {line_number}")
+    matches = list(pattern.finditer(suffix))
+    if len(matches) != 1:
+        raise ValueError(f"invalid TCP {field} at line {line_number}")
     value = int(matches[0].group("value"))
     if not 0 <= value < TCP_SEQUENCE_MODULUS:
         raise ValueError(f"invalid TCP {field} at line {line_number}")
@@ -83,10 +88,14 @@ def parse_tcpdump(text):
         destination = f"{match.group('dst_ip')}.{destination_port}"
         suffix = match.group("suffix")
         sequence_number = parse_tcp_number(
-            SEQUENCE_RE, suffix, "sequence number", line_number
+            SEQUENCE_RE, SEQUENCE_MARKER_RE, suffix, "sequence number", line_number
         )
         acknowledgement_number = parse_tcp_number(
-            ACKNOWLEDGEMENT_RE, suffix, "acknowledgement number", line_number
+            ACKNOWLEDGEMENT_RE,
+            ACKNOWLEDGEMENT_MARKER_RE,
+            suffix,
+            "acknowledgement number",
+            line_number,
         )
         if "." not in match.group("flags") and acknowledgement_number is not None:
             raise ValueError(
