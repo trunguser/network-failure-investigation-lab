@@ -281,6 +281,12 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 [flow(51000, 45000, "handshake")],
             )
 
+    def test_response_report_rejects_self_directional_identity(self):
+        report = self.response_report(response_observation(1, 45000))
+
+        with self.assertRaisesRegex(ValueError, "distinct directional endpoints"):
+            validate_socket_report(report)
+
     def test_same_source_port_with_other_destination_is_not_selected(self):
         result = correlate(
             self.report,
@@ -401,6 +407,13 @@ class EvidenceCorrelationTests(unittest.TestCase):
         report = deepcopy(self.report)
         report["observations"]["listening"][0]["attempt_index"] = 2
         with self.assertRaisesRegex(ValueError, "indexes are not sequential"):
+            correlate(report, self.flows)
+
+    def test_rejects_source_port_equal_to_destination(self):
+        report = deepcopy(self.report)
+        report["observations"]["closed"][0]["source_port"] = 45000
+
+        with self.assertRaisesRegex(ValueError, "distinct directional endpoints"):
             correlate(report, self.flows)
 
     def test_rejects_phase_mismatch(self):

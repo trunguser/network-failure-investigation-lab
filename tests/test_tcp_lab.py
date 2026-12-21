@@ -4,10 +4,24 @@ import subprocess
 import sys
 
 import tcp_lab
-from tcp_lab import MAX_ATTEMPTS, MAX_TIMEOUT_SECONDS, run, summarize, validate_parameters
+from tcp_lab import MAX_ATTEMPTS, MAX_TIMEOUT_SECONDS, open_probe_socket, run, summarize, validate_parameters
 
 
 class LoopbackExperimentTests(unittest.TestCase):
+    def test_probe_socket_retries_destination_port_collision(self):
+        collision = mock.Mock()
+        collision.getsockname.return_value = ("127.0.0.1", 43871)
+        selected = mock.Mock()
+        selected.getsockname.return_value = ("127.0.0.1", 51000)
+
+        with mock.patch("tcp_lab.socket.socket", side_effect=(collision, selected)):
+            client, source_port = open_probe_socket(1.0, 43871)
+
+        self.assertIs(client, selected)
+        self.assertEqual(source_port, 51000)
+        collision.close.assert_called_once_with()
+        selected.settimeout.assert_called_once_with(1.0)
+
     def test_connected_socket_can_time_out_waiting_for_application_response(self):
         result = tcp_lab.run_response_timeout(attempts=2, timeout=0.05)
 
