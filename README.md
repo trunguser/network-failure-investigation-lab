@@ -159,6 +159,9 @@ The identity is source IP, source port, destination IP, destination port, plus t
 expected from the application observation. Source port alone is insufficient because captures can
 contain an older flow, a reused tuple, or traffic to another destination. Phase remains an
 application-side invariant; sanitized `tcpdump` text has no trustworthy phase label.
+The experiment retries an OS-assigned source port if it equals the destination port, and report
+validation rejects that self-directional tuple. Correlation therefore never treats one endpoint as
+both the connection initiator and responder.
 
 Correlation also rejects parameters outside the producer's attempt, per-attempt timeout, and
 response-experiment total-wait limits. A hand-edited report that the experiment could not have

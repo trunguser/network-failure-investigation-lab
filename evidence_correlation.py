@@ -140,7 +140,7 @@ def validate_connect_report(report):
         if [item.get("attempt_index") for item in observations if isinstance(item, dict)] != list(range(1, attempts + 1)):
             raise ValueError(f"socket report {phase} attempt indexes are not sequential")
         for observation in observations:
-            validate_observation(observation, phase)
+            validate_observation(observation, phase, parameters["port"])
         if report[phase] != summarize(observations):
             raise ValueError(f"socket report {phase} summary does not match observations")
     return [
@@ -178,7 +178,7 @@ def validate_response_report(report):
     if [item.get("attempt_index") for item in observations if isinstance(item, dict)] != list(range(1, attempts + 1)):
         raise ValueError("response attempt indexes are not sequential")
     for observation in observations:
-        validate_response_observation(observation)
+        validate_response_observation(observation, parameters["port"])
     if (
         type(report["connect_success_count"]) is not int
         or not 0 <= report["connect_success_count"] <= attempts
@@ -197,13 +197,15 @@ def validate_response_report(report):
     return [("application_response", observation) for observation in observations]
 
 
-def validate_response_observation(observation):
+def validate_response_observation(observation, destination_port):
     if not isinstance(observation, dict) or set(observation) != RESPONSE_OBSERVATION_KEYS:
         raise ValueError("response observation has an unsupported schema")
     if type(observation["attempt_index"]) is not int or observation["attempt_index"] < 1:
         raise ValueError("response observation has an invalid attempt index")
     if type(observation["source_port"]) is not int or not 1 <= observation["source_port"] <= 65535:
         raise ValueError("response observation has an invalid source port")
+    if observation["source_port"] == destination_port:
+        raise ValueError("response observation requires distinct directional endpoints")
     connect_elapsed = observation["connect_elapsed_ms"]
     elapsed = observation["elapsed_ms"]
     if (
@@ -241,7 +243,7 @@ def validate_response_observation(observation):
         raise ValueError("response observation has an unsupported connect outcome")
 
 
-def validate_observation(observation, phase):
+def validate_observation(observation, phase, destination_port):
     if not isinstance(observation, dict) or set(observation) != OBSERVATION_KEYS:
         raise ValueError("socket observation has an unsupported schema")
     if observation["phase"] != phase:
@@ -250,6 +252,8 @@ def validate_observation(observation, phase):
         raise ValueError("socket observation has an invalid attempt index")
     if type(observation["source_port"]) is not int or not 1 <= observation["source_port"] <= 65535:
         raise ValueError("socket observation has an invalid source port")
+    if observation["source_port"] == destination_port:
+        raise ValueError("socket observation requires distinct directional endpoints")
     elapsed = observation["elapsed_ms"]
     if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0:
         raise ValueError("socket observation has an invalid elapsed time")

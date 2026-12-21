@@ -12,6 +12,7 @@ HOST = "127.0.0.1"
 MAX_ATTEMPTS = 100
 MAX_TIMEOUT_SECONDS = 10.0
 MAX_RESPONSE_EXPERIMENT_SECONDS = 10.0
+MAX_SOURCE_PORT_BIND_ATTEMPTS = 10
 
 
 def validate_parameters(attempts, timeout, port):
@@ -27,12 +28,26 @@ def validate_parameters(attempts, timeout, port):
         raise ValueError("invalid experiment parameters")
 
 
+def open_probe_socket(timeout, destination_port):
+    for _ in range(MAX_SOURCE_PORT_BIND_ATTEMPTS):
+        client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            client.settimeout(timeout)
+            client.bind((HOST, 0))
+            source_port = client.getsockname()[1]
+        except Exception:
+            client.close()
+            raise
+        if source_port != destination_port:
+            return client, source_port
+        client.close()
+    raise RuntimeError("could not allocate a distinct loopback source port")
+
+
 def probe(port, timeout, phase, attempt_index):
     started = time.perf_counter_ns()
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
-        client.settimeout(timeout)
-        client.bind((HOST, 0))
-        source_port = client.getsockname()[1]
+    client, source_port = open_probe_socket(timeout, port)
+    with client:
         try:
             client.connect((HOST, port))
             result = {"outcome": "connected", "errno_number": None, "errno_name": None}
@@ -51,10 +66,8 @@ def probe(port, timeout, phase, attempt_index):
 
 def probe_response(port, timeout, attempt_index):
     started = time.perf_counter_ns()
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
-        client.settimeout(timeout)
-        client.bind((HOST, 0))
-        source_port = client.getsockname()[1]
+    client, source_port = open_probe_socket(timeout, port)
+    with client:
         connect_started = time.perf_counter_ns()
         try:
             client.connect((HOST, port))

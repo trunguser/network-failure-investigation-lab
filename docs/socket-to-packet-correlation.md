@@ -93,6 +93,9 @@ Source port alone is not a sufficient identity: the same port can appear with an
 an old capture can contain a previous flow, and a tuple can be reused. Every `SYN` therefore starts
 a separate candidate sequence. Multiple candidates for one directional identity are `ambiguous`;
 the verifier does not silently select the first. A candidate flow is consumed at most once.
+The producer retries an ephemeral source port that collides with the destination port. The verifier
+also rejects such a report because identical initiator and responder endpoints cannot provide a
+directional correlation key; rejection does not diagnose why a hand-edited report contains it.
 
 The verifier reports `matched`, `missing`, `mismatched`, or `ambiguous` for each observation. Missing
 means the capture does not contain enough evidence; it does not establish timeout, firewall policy,
