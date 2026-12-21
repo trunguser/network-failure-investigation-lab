@@ -75,6 +75,9 @@ source IP + source port + destination IP + destination port + expected packet ou
 Both IP addresses are fixed to `127.0.0.1` in this lab. The expected outcome is `handshake` for
 `connected` and `refusal` for `ECONNREFUSED`. Phase is checked against the socket report section but
 is not treated as a packet field because sanitized `tcpdump` text does not carry a phase label.
+The refusal label is accepted only with the Darwin or Linux ECONNREFUSED number produced by this
+lab; a contradictory pair invalidates the application report before correlation. This consistency
+check does not identify why a port refused the connection.
 
 ```bash
 python3 tcp_lab.py --port 43871 --attempts 1 > socket-run.json

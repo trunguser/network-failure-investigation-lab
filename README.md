@@ -150,6 +150,11 @@ report. For the latter, a successful connect followed by a response timeout expe
 of a completed TCP handshake. That match supports “TCP connected before the application wait
 expired”; it does not turn the application timeout into TCP loss, firewall drop, or Wi-Fi failure.
 
+An application observation labeled `ECONNREFUSED` must carry the corresponding Darwin or Linux
+errno number emitted by the supported experiment environments. A contradictory number/name pair is
+invalid report evidence and cannot be used to predict a packet-level refusal. Other errno values
+remain application-visible errors and are not translated into packet causes.
+
 The identity is source IP, source port, destination IP, destination port, plus the packet outcome
 expected from the application observation. Source port alone is insufficient because captures can
 contain an older flow, a reused tuple, or traffic to another destination. Phase remains an

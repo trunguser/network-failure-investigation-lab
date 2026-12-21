@@ -44,6 +44,12 @@ RESPONSE_OBSERVATION_KEYS = {
     "connect_elapsed_ms",
     "elapsed_ms",
 }
+ECONNREFUSED_NUMBERS = {61, 111}
+
+
+def validate_errno_evidence(number, name, label):
+    if name == "ECONNREFUSED" and number not in ECONNREFUSED_NUMBERS:
+        raise ValueError(f"{label} has inconsistent ECONNREFUSED metadata")
 
 
 def _reject_duplicate_keys(pairs):
@@ -224,6 +230,11 @@ def validate_response_observation(observation):
             raise ValueError("response connection error requires a positive errno number")
         if not isinstance(observation["connect_errno_name"], str) or not observation["connect_errno_name"]:
             raise ValueError("response connection error requires an errno name")
+        validate_errno_evidence(
+            observation["connect_errno_number"],
+            observation["connect_errno_name"],
+            "response connection error",
+        )
         if observation["response_outcome"] != "not_attempted" or response_bytes != 0:
             raise ValueError("failed connection cannot contain a response observation")
     else:
@@ -250,6 +261,11 @@ def validate_observation(observation, phase):
             raise ValueError("error observation requires a positive errno number")
         if not isinstance(observation["errno_name"], str) or not observation["errno_name"]:
             raise ValueError("error observation requires an errno name")
+        validate_errno_evidence(
+            observation["errno_number"],
+            observation["errno_name"],
+            "socket error observation",
+        )
     else:
         raise ValueError("socket observation has an unsupported outcome")
 
