@@ -126,21 +126,26 @@ def classify_sequence(events):
         return "unclassified"
     initiator = events[0]["source"]
     responder = events[0]["destination"]
+    syn_count = initial_syn_count(events)
+    syn_ack_index = syn_count
+    ack_index = syn_count + 1
 
     def direction(event, source, destination):
         return event["source"] == source and event["destination"] == destination
 
     if (
-        len(events) >= 3
-        and events[1]["event"] == "SYN-ACK"
-        and direction(events[1], responder, initiator)
-        and events[2]["event"] == "ACK"
-        and direction(events[2], initiator, responder)
+        len(events) > ack_index
+        and events[syn_ack_index]["event"] == "SYN-ACK"
+        and direction(events[syn_ack_index], responder, initiator)
+        and events[ack_index]["event"] == "ACK"
+        and direction(events[ack_index], initiator, responder)
         and handshake_ack_validation(events) in {"validated", "unavailable"}
     ):
         return "handshake"
-    if len(events) >= 2 and direction(events[1], responder, initiator):
-        reset = events[1]
+    if len(events) > syn_ack_index and direction(
+        events[syn_ack_index], responder, initiator
+    ):
+        reset = events[syn_ack_index]
         if reset["event"] == "RST":
             return "refusal"
         if (
@@ -151,26 +156,51 @@ def classify_sequence(events):
     return "unclassified"
 
 
+def initial_syn_count(events):
+    if not events or events[0]["event"] != "SYN":
+        return 0
+    first = events[0]
+    count = 0
+    for event in events:
+        if event["event"] != "SYN":
+            break
+        if count and (
+            event["source"] != first["source"]
+            or event["destination"] != first["destination"]
+            or event["sequence_number"] is None
+            or first["sequence_number"] is None
+            or event["sequence_number"] != first["sequence_number"]
+        ):
+            break
+        count += 1
+    return count
+
+
 def handshake_ack_validation(events):
+    syn_count = initial_syn_count(events)
+    syn_ack_index = syn_count
+    ack_index = syn_count + 1
     if (
-        len(events) < 3
-        or [event["event"] for event in events[:3]] != ["SYN", "SYN-ACK", "ACK"]
+        syn_count < 1
+        or len(events) <= ack_index
+        or events[syn_ack_index]["event"] != "SYN-ACK"
+        or events[ack_index]["event"] != "ACK"
     ):
         return "not_applicable"
     initiator = events[0]["source"]
     responder = events[0]["destination"]
     if not (
-        events[1]["source"] == responder
-        and events[1]["destination"] == initiator
-        and events[2]["source"] == initiator
-        and events[2]["destination"] == responder
+        events[syn_ack_index]["source"] == responder
+        and events[syn_ack_index]["destination"] == initiator
+        and events[ack_index]["source"] == initiator
+        and events[ack_index]["destination"] == responder
     ):
         return "not_applicable"
     required = (
         events[0]["sequence_number"],
-        events[1]["acknowledgement_number"],
-        events[1]["sequence_number"],
-        events[2]["acknowledgement_number"],
+        events[syn_ack_index]["acknowledgement_number"],
+        events[syn_ack_index]["sequence_number"],
+        events[ack_index]["acknowledgement_number"],
     )
     if any(value is None for value in required):
         return "unavailable"
@@ -184,14 +214,16 @@ def handshake_ack_validation(events):
 
 
 def reset_ack_validation(events):
+    syn_count = initial_syn_count(events)
+    reset_index = syn_count
     if (
-        len(events) < 2
-        or events[0]["event"] != "SYN"
-        or events[1]["event"] != "RST-ACK"
+        syn_count < 1
+        or len(events) <= reset_index
+        or events[reset_index]["event"] != "RST-ACK"
     ):
         return "not_applicable"
     syn_sequence = events[0]["sequence_number"]
-    reset_acknowledgement = events[1]["acknowledgement_number"]
+    reset_acknowledgement = events[reset_index]["acknowledgement_number"]
     if syn_sequence is None or reset_acknowledgement is None:
         return "unavailable"
     expected = (syn_sequence + 1) % TCP_SEQUENCE_MODULUS
@@ -199,7 +231,7 @@ def reset_ack_validation(events):
 
 
 def classify_flows(events):
-    """Separate candidate flows; every SYN starts a new evidence sequence."""
+    """Separate candidate flows using direction and available sequence evidence."""
     flows = []
     active = {}
     fin_sequences = {}
@@ -213,6 +245,18 @@ def classify_flows(events):
     for event in events:
         flow_key = tuple(sorted((event["source"], event["destination"])))
         if event["event"] == "SYN":
+            current = active.get(flow_key)
+            if (
+                current is not None
+                and all(item["event"] == "SYN" for item in current["events"])
+                and event["source"] == current["initiator"]
+                and event["destination"] == current["responder"]
+                and event["sequence_number"] is not None
+                and event["sequence_number"]
+                == current["events"][0]["sequence_number"]
+            ):
+                current["events"].append(event)
+                continue
             flow = {
                 "endpoints": list(flow_key),
                 "initiator": event["source"],
