@@ -416,6 +416,29 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot contain errno"):
             correlate(report, self.flows)
 
+    def test_rejects_inconsistent_refusal_errno_number(self):
+        report = deepcopy(self.report)
+        report["observations"]["closed"][0]["errno_number"] = 999
+
+        with self.assertRaisesRegex(ValueError, "inconsistent ECONNREFUSED"):
+            correlate(report, self.flows)
+
+    def test_response_report_rejects_inconsistent_refusal_errno_number(self):
+        item = response_observation(1, 51000)
+        item.update({
+            "connect_outcome": "error",
+            "connect_errno_number": 999,
+            "connect_errno_name": "ECONNREFUSED",
+            "response_outcome": "not_attempted",
+            "response_bytes": 0,
+        })
+        report = self.response_report(item)
+        report["connect_success_count"] = 0
+        report["response_timeout_count"] = 0
+
+        with self.assertRaisesRegex(ValueError, "inconsistent ECONNREFUSED"):
+            validate_socket_report(report)
+
     def test_rejects_nonfinite_elapsed_time(self):
         report = deepcopy(self.report)
         report["observations"]["listening"][0]["elapsed_ms"] = float("nan")
