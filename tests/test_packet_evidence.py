@@ -52,6 +52,22 @@ class PacketEvidenceTests(unittest.TestCase):
                 ):
                     parse_tcpdump(raw)
 
+    def test_parser_rejects_duplicate_packet_framing(self):
+        cases = (
+            "IP 127.0.0.1.52000 > 127.0.0.1.46000: ",
+            "forwarded > fragment, ",
+        )
+        for fragment in cases:
+            with self.subTest(fragment=fragment):
+                raw = (
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    f"127.0.0.1.45000: {fragment}Flags [S]"
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "duplicate TCP packet framing at line 1"
+                ):
+                    parse_tcpdump(raw)
+
     def test_packet_record_embedded_in_prose_is_rejected(self):
         raw = "note: 12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
