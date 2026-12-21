@@ -111,6 +111,10 @@ are rejected rather than silently treated as sanitized-away metadata.
 
 `RST` and `RST-ACK` terminate their candidate flow. A later packet with the same endpoints cannot be
 silently attached to the refusal; without a new `SYN`, it remains a separate unclassified sequence.
+While a candidate contains only SYN packets, a repeated SYN in the same direction with the same
+present sequence number is retained as retransmission evidence in that candidate. A different
+sequence number or unavailable sequence metadata starts a separate candidate rather than guessing
+that two records represent the same segment.
 An orderly flow closes only after both endpoints have sent FIN and the opposite directions have
 acknowledged both FIN sequence numbers. A same-direction ACK with the wrong acknowledgement number
 does not close the flow, and missing sequence metadata leaves the lifecycle unresolved rather than

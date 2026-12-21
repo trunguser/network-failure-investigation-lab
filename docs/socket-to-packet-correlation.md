@@ -90,9 +90,11 @@ The application-response-timeout report uses the same directional identity. A
 it does not establish why no application byte arrived within the configured interval.
 
 Source port alone is not a sufficient identity: the same port can appear with another destination,
-an old capture can contain a previous flow, and a tuple can be reused. Every `SYN` therefore starts
-a separate candidate sequence. Multiple candidates for one directional identity are `ambiguous`;
-the verifier does not silently select the first. A candidate flow is consumed at most once.
+an old capture can contain a previous flow, and a tuple can be reused. A repeated SYN is retained in
+the active candidate only when its direction and present sequence number exactly match the initial
+SYN before any response. A different or unavailable sequence number starts a separate candidate.
+Multiple candidates for one directional identity are `ambiguous`; the verifier does not silently
+select the first. A candidate flow is consumed at most once.
 The producer retries an ephemeral source port that collides with the destination port. The verifier
 also rejects such a report because identical initiator and responder endpoints cannot provide a
 directional correlation key; rejection does not diagnose why a hand-edited report contains it.
