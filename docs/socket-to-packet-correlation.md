@@ -93,6 +93,9 @@ Source port alone is not a sufficient identity: the same port can appear with an
 an old capture can contain a previous flow, and a tuple can be reused. A repeated SYN is retained in
 the active candidate only when its direction and present sequence number exactly match the initial
 SYN before any response. A different or unavailable sequence number starts a separate candidate.
+An adjacent SYN-ACK retransmission is part of that candidate only when its direction, sequence, and
+acknowledgement metadata exactly match the first SYN-ACK. Otherwise the handshake remains
+unclassified instead of discarding the conflicting packet record.
 Multiple candidates for one directional identity are `ambiguous`; the verifier does not silently
 select the first. A candidate flow is consumed at most once.
 The producer retries an ephemeral source port that collides with the destination port. The verifier

@@ -115,6 +115,10 @@ While a candidate contains only SYN packets, a repeated SYN in the same directio
 present sequence number is retained as retransmission evidence in that candidate. A different
 sequence number or unavailable sequence metadata starts a separate candidate rather than guessing
 that two records represent the same segment.
+A repeated SYN-ACK before the final ACK is also retained in the handshake only when its direction,
+present sequence number, and present acknowledgement number exactly match the first SYN-ACK.
+Conflicting or unavailable retransmission metadata leaves the sequence unclassified rather than
+silently treating two records as the same segment.
 An orderly flow closes only after both endpoints have sent FIN and the opposite directions have
 acknowledged both FIN sequence numbers. A same-direction ACK with the wrong acknowledgement number
 does not close the flow, and missing sequence metadata leaves the lifecycle unresolved rather than

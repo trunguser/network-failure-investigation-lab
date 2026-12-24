@@ -337,6 +337,50 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertEqual(flows[0]["classification"], "refusal")
         self.assertEqual(flows[0]["reset_ack_validation"], "validated")
 
+    def test_identical_syn_ack_retransmission_stays_in_one_handshake(self):
+        raw = "\n".join((
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S], seq 100",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.], seq 200, ack 101",
+            "12:00:00.000003 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.], seq 200, ack 101",
+            "12:00:00.000004 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [.], ack 201",
+        ))
+
+        flows = classify_flows(parse_tcpdump(raw))
+
+        self.assertEqual(len(flows), 1)
+        self.assertEqual(flows[0]["classification"], "handshake")
+        self.assertEqual(flows[0]["handshake_ack_validation"], "validated")
+        self.assertEqual(
+            [event["line_number"] for event in flows[0]["events"]],
+            [1, 2, 3, 4],
+        )
+
+    def test_syn_ack_without_matching_metadata_is_unclassified(self):
+        for second_suffix in (", seq 201, ack 101", ""):
+            with self.subTest(second_suffix=second_suffix):
+                raw = "\n".join((
+                    "12:00:00.000001 IP 127.0.0.1.51000 > "
+                    "127.0.0.1.45000: Flags [S], seq 100",
+                    "12:00:00.000002 IP 127.0.0.1.45000 > "
+                    "127.0.0.1.51000: Flags [S.], seq 200, ack 101",
+                    "12:00:00.000003 IP 127.0.0.1.45000 > "
+                    f"127.0.0.1.51000: Flags [S.]{second_suffix}",
+                    "12:00:00.000004 IP 127.0.0.1.51000 > "
+                    "127.0.0.1.45000: Flags [.], ack 201",
+                ))
+
+                flow = classify_flows(parse_tcpdump(raw))[0]
+
+                self.assertEqual(flow["classification"], "unclassified")
+                self.assertEqual(
+                    flow["handshake_ack_validation"],
+                    "not_applicable",
+                )
+
     def test_syn_without_matching_sequence_stays_a_distinct_candidate(self):
         for second_suffix in (", seq 101", ""):
             with self.subTest(second_suffix=second_suffix):

@@ -128,14 +128,15 @@ def classify_sequence(events):
     responder = events[0]["destination"]
     syn_count = initial_syn_count(events)
     syn_ack_index = syn_count
-    ack_index = syn_count + 1
+    syn_ack_count = initial_syn_ack_count(events, syn_ack_index)
+    ack_index = syn_ack_index + syn_ack_count
 
     def direction(event, source, destination):
         return event["source"] == source and event["destination"] == destination
 
     if (
-        len(events) > ack_index
-        and events[syn_ack_index]["event"] == "SYN-ACK"
+        syn_ack_count >= 1
+        and len(events) > ack_index
         and direction(events[syn_ack_index], responder, initiator)
         and events[ack_index]["event"] == "ACK"
         and direction(events[ack_index], initiator, responder)
@@ -176,14 +177,39 @@ def initial_syn_count(events):
     return count
 
 
+def initial_syn_ack_count(events, start):
+    if start >= len(events) or events[start]["event"] != "SYN-ACK":
+        return 0
+    first = events[start]
+    count = 0
+    for event in events[start:]:
+        if event["event"] != "SYN-ACK":
+            break
+        if count and (
+            event["source"] != first["source"]
+            or event["destination"] != first["destination"]
+            or event["sequence_number"] is None
+            or first["sequence_number"] is None
+            or event["sequence_number"] != first["sequence_number"]
+            or event["acknowledgement_number"] is None
+            or first["acknowledgement_number"] is None
+            or event["acknowledgement_number"]
+            != first["acknowledgement_number"]
+        ):
+            break
+        count += 1
+    return count
+
+
 def handshake_ack_validation(events):
     syn_count = initial_syn_count(events)
     syn_ack_index = syn_count
-    ack_index = syn_count + 1
+    syn_ack_count = initial_syn_ack_count(events, syn_ack_index)
+    ack_index = syn_ack_index + syn_ack_count
     if (
         syn_count < 1
+        or syn_ack_count < 1
         or len(events) <= ack_index
-        or events[syn_ack_index]["event"] != "SYN-ACK"
         or events[ack_index]["event"] != "ACK"
     ):
         return "not_applicable"
