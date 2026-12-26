@@ -73,10 +73,22 @@ class LoopbackExperimentTests(unittest.TestCase):
 
     def test_response_experiment_accepts_exact_total_wait_limit(self):
         observation = {"connect_outcome": "connected", "response_outcome": "timeout"}
-        with mock.patch("tcp_lab.probe_response", return_value=observation):
+
+        def connect_without_waiting(port, _timeout, _index):
+            with tcp_lab.socket.create_connection((tcp_lab.HOST, port)):
+                pass
+            return observation
+
+        with mock.patch("tcp_lab.probe_response", side_effect=connect_without_waiting):
             result = tcp_lab.run_response_timeout(attempts=2, timeout=5.0)
 
         self.assertEqual(result["observations"], [observation, observation])
+
+    def test_response_experiment_rejects_unaccepted_connections(self):
+        observation = {"connect_outcome": "connected", "response_outcome": "timeout"}
+        with mock.patch("tcp_lab.probe_response", return_value=observation):
+            with self.assertRaisesRegex(RuntimeError, "not accepted"):
+                tcp_lab.run_response_timeout(attempts=1, timeout=0.05)
 
     def test_open_and_closed_phases(self):
         result = run(attempts=3, timeout=1.0)

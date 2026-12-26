@@ -40,6 +40,9 @@ multiplied by the timeout may not exceed 10 seconds; invalid combinations fail b
 Each attempt uses one monotonic deadline across connection setup and the response read. A successful
 connect that consumes the deadline is recorded as a response timeout without starting a read.
 
+The report is emitted only after the loopback server confirms it accepted every connection; a
+successful client `connect()` alone does not establish application-level acceptance.
+
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the
 outcome in this lab, but the sample is too small and uncontrolled for benchmarking.
