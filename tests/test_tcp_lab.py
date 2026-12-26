@@ -32,6 +32,35 @@ class LoopbackExperimentTests(unittest.TestCase):
             self.assertEqual(observation["response_outcome"], "timeout")
             self.assertEqual(observation["response_bytes"], 0)
 
+    def test_response_wait_uses_remaining_connect_budget(self):
+        clock = [100.0]
+        client = mock.MagicMock()
+        client.__enter__.return_value = client
+        client.connect.side_effect = lambda _address: clock.__setitem__(0, 100.04)
+        client.recv.return_value = b"x"
+
+        with mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)):
+            with mock.patch("tcp_lab.time.monotonic", side_effect=lambda: clock[0]):
+                observation = tcp_lab.probe_response(43871, 0.05, 1)
+
+        self.assertEqual(observation["response_outcome"], "received")
+        self.assertLessEqual(client.settimeout.call_args_list[-1].args[0], 0.011)
+        self.assertGreater(client.settimeout.call_args_list[-1].args[0], 0)
+
+    def test_expired_connect_budget_skips_response_read(self):
+        clock = [100.0]
+        client = mock.MagicMock()
+        client.__enter__.return_value = client
+        client.connect.side_effect = lambda _address: clock.__setitem__(0, 100.05)
+
+        with mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)):
+            with mock.patch("tcp_lab.time.monotonic", side_effect=lambda: clock[0]):
+                observation = tcp_lab.probe_response(43871, 0.05, 1)
+
+        self.assertEqual(observation["connect_outcome"], "connected")
+        self.assertEqual(observation["response_outcome"], "timeout")
+        client.recv.assert_not_called()
+
     def test_response_experiment_rejects_unbounded_total_wait_before_socket_use(self):
         with mock.patch("tcp_lab.socket.socket") as socket_factory:
             listener = socket_factory.return_value.__enter__.return_value

@@ -37,6 +37,8 @@ That experiment records `connect_outcome` and `response_outcome` separately. Its
 a successful TCP connection followed by an application response timeout. It does not simulate packet
 loss or identify why a real service failed to respond. Because attempts run sequentially, their count
 multiplied by the timeout may not exceed 10 seconds; invalid combinations fail before socket setup.
+Each attempt uses one monotonic deadline across connection setup and the response read. A successful
+connect that consumes the deadline is recorded as a response timeout without starting a read.
 
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the

@@ -68,6 +68,7 @@ def probe_response(port, timeout, attempt_index):
     started = time.perf_counter_ns()
     client, source_port = open_probe_socket(timeout, port)
     with client:
+        deadline = time.monotonic() + timeout
         connect_started = time.perf_counter_ns()
         try:
             client.connect((HOST, port))
@@ -86,6 +87,10 @@ def probe_response(port, timeout, attempt_index):
 
         connect_elapsed_ms = round((time.perf_counter_ns() - connect_started) / 1_000_000, 3)
         try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            client.settimeout(remaining)
             response = client.recv(1)
             response_outcome = "received" if response else "closed"
         except TimeoutError:
