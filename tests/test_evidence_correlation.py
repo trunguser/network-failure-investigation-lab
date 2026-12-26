@@ -204,6 +204,26 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["correlations"][0]["status"], "mismatched")
         self.assertFalse(result["evidence_complete"])
 
+    def test_response_report_rejects_more_bytes_than_probe_reads(self):
+        report = self.response_report(response_observation(1, 51000, "received"))
+        report["observations"][0]["response_bytes"] = 2
+        report["response_timeout_count"] = 0
+
+        with self.assertRaisesRegex(ValueError, "byte count"):
+            correlate(report, [flow(51000, 45000, "handshake")])
+
+    def test_one_received_byte_remains_valid_response_evidence(self):
+        report = self.response_report(response_observation(1, 51000, "received"))
+        report["response_timeout_count"] = 0
+
+        result = correlate(report, [flow(51000, 45000, "handshake")])
+
+        self.assertTrue(result["evidence_complete"])
+        self.assertEqual(
+            result["correlations"][0]["application_response_outcome"],
+            "received",
+        )
+
     def test_response_report_rejects_contradictory_counts(self):
         report = self.response_report()
         report["connect_success_count"] = 0

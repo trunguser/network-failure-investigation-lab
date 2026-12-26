@@ -160,6 +160,10 @@ report. For the latter, a successful connect followed by a response timeout expe
 of a completed TCP handshake. That match supports “TCP connected before the application wait
 expired”; it does not turn the application timeout into TCP loss, firewall drop, or Wi-Fi failure.
 
+The response report accepts only zero or one received byte per attempt because the probe reads
+at most one byte. Larger counts cannot be produced by this experiment and are rejected before
+packet correlation.
+
 An application observation labeled `ECONNREFUSED` must carry the corresponding Darwin or Linux
 errno number emitted by the supported experiment environments. A contradictory number/name pair is
 invalid report evidence and cannot be used to predict a packet-level refusal. Other errno values
