@@ -218,7 +218,7 @@ def validate_response_observation(observation, destination_port):
     ):
         raise ValueError("response observation has invalid timing")
     response_bytes = observation["response_bytes"]
-    if type(response_bytes) is not int or response_bytes < 0:
+    if type(response_bytes) is not int or not 0 <= response_bytes <= 1:
         raise ValueError("response observation has an invalid byte count")
     if observation["connect_outcome"] == "connected":
         if observation["connect_errno_number"] is not None or observation["connect_errno_name"] is not None:
