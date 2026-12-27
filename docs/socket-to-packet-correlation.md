@@ -12,11 +12,17 @@ This case study keeps three levels separate:
 | --- | --- | --- | --- |
 | `connect()` returns successfully during the listening phase | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | The TCP handshake completed before the application observed success | Internet latency, remote reachability, or service health beyond `connect()` |
 | `connect()` raises `ECONNREFUSED` during the closed phase | `SYN` → `RST` or `RST-ACK` for the same loopback flow | The refusal is consistent with an immediate reset from a port that was not listening | Firewall policy, packet loss, routing failure, or Wi-Fi failure |
+| `connect()` succeeds, then the response read returns a socket error | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the application read then reported an errno | A reset packet or its cause unless that packet is present in the capture |
 | First-attempt elapsed time differs from later attempts | No fixture event explains process scheduling or setup cost | The measured interval differed in that run | A TCP performance regression or a cause for the difference |
 
 `errno` is the application-visible outcome, not packet evidence. On loopback, an immediate
 `ECONNREFUSED` commonly corresponds to a reset, but the relationship should be checked with a
 capture from the same run before claiming that packet sequence as observed.
+An errno from a response read is recorded separately from connect errno. The correlation still
+expects the handshake for a successful `connect()`; it does not infer a reset flag from the read
+error. Response reports now include `response_error_count`, and each response observation includes
+nullable `response_errno_number` and `response_errno_name` fields. Consumers of the JSON report must
+account for this schema addition.
 
 ## Fixture-based verification
 

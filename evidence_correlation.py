@@ -30,6 +30,7 @@ RESPONSE_REPORT_KEYS = {
     "parameters",
     "connect_success_count",
     "response_timeout_count",
+    "response_error_count",
     "observations",
 }
 RESPONSE_PARAMETER_KEYS = {"target", "port", "attempts", "timeout_seconds"}
@@ -40,6 +41,8 @@ RESPONSE_OBSERVATION_KEYS = {
     "connect_errno_number",
     "connect_errno_name",
     "response_outcome",
+    "response_errno_number",
+    "response_errno_name",
     "response_bytes",
     "connect_elapsed_ms",
     "elapsed_ms",
@@ -184,6 +187,8 @@ def validate_response_report(report):
         or not 0 <= report["connect_success_count"] <= attempts
         or type(report["response_timeout_count"]) is not int
         or not 0 <= report["response_timeout_count"] <= attempts
+        or type(report["response_error_count"]) is not int
+        or not 0 <= report["response_error_count"] <= attempts
     ):
         raise ValueError("response report has invalid aggregate counts")
     if report["connect_success_count"] != sum(
@@ -194,6 +199,10 @@ def validate_response_report(report):
         item["response_outcome"] == "timeout" for item in observations
     ):
         raise ValueError("response timeout count does not match observations")
+    if report["response_error_count"] != sum(
+        item["response_outcome"] == "error" for item in observations
+    ):
+        raise ValueError("response error count does not match observations")
     return [("application_response", observation) for observation in observations]
 
 
@@ -220,11 +229,25 @@ def validate_response_observation(observation, destination_port):
     response_bytes = observation["response_bytes"]
     if type(response_bytes) is not int or not 0 <= response_bytes <= 1:
         raise ValueError("response observation has an invalid byte count")
+    response_errno_number = observation["response_errno_number"]
+    response_errno_name = observation["response_errno_name"]
     if observation["connect_outcome"] == "connected":
         if observation["connect_errno_number"] is not None or observation["connect_errno_name"] is not None:
             raise ValueError("connected response observation cannot contain errno")
-        if observation["response_outcome"] not in {"received", "closed", "timeout"}:
+        if observation["response_outcome"] not in {"received", "closed", "timeout", "error"}:
             raise ValueError("connected response observation has an invalid response outcome")
+        if observation["response_outcome"] == "error":
+            if response_errno_number is not None and (
+                type(response_errno_number) is not int or response_errno_number <= 0
+            ):
+                raise ValueError("response read error has an invalid errno number")
+            if not isinstance(response_errno_name, str) or not response_errno_name:
+                raise ValueError("response read error requires an errno name")
+            validate_errno_evidence(response_errno_number, response_errno_name, "response read error")
+            if response_bytes != 0:
+                raise ValueError("response read error cannot contain response bytes")
+        elif response_errno_number is not None or response_errno_name is not None:
+            raise ValueError("non-error response observation cannot contain errno")
         if (observation["response_outcome"] == "received") != (response_bytes > 0):
             raise ValueError("response byte count does not match response outcome")
     elif observation["connect_outcome"] == "error":
@@ -239,6 +262,8 @@ def validate_response_observation(observation, destination_port):
         )
         if observation["response_outcome"] != "not_attempted" or response_bytes != 0:
             raise ValueError("failed connection cannot contain a response observation")
+        if response_errno_number is not None or response_errno_name is not None:
+            raise ValueError("unattempted response cannot contain errno")
     else:
         raise ValueError("response observation has an unsupported connect outcome")
 
@@ -353,6 +378,8 @@ def correlate(report, flows):
         }
         if phase == "application_response":
             result["application_response_outcome"] = observation["response_outcome"]
+            result["application_response_errno_number"] = observation["response_errno_number"]
+            result["application_response_errno_name"] = observation["response_errno_name"]
         results.append(result)
     status_counts = {
         status: sum(item["status"] == status for item in results)

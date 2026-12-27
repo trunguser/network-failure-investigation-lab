@@ -1,3 +1,4 @@
+import errno
 import unittest
 from unittest import mock
 import subprocess
@@ -60,6 +61,20 @@ class LoopbackExperimentTests(unittest.TestCase):
         self.assertEqual(observation["connect_outcome"], "connected")
         self.assertEqual(observation["response_outcome"], "timeout")
         client.recv.assert_not_called()
+
+    def test_response_read_os_error_is_preserved_as_observation(self):
+        client = mock.MagicMock()
+        client.__enter__.return_value = client
+        client.recv.side_effect = OSError(errno.ECONNRESET, "connection reset")
+
+        with mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)):
+            observation = tcp_lab.probe_response(43871, 0.1, 1)
+
+        self.assertEqual(observation["connect_outcome"], "connected")
+        self.assertEqual(observation["response_outcome"], "error")
+        self.assertEqual(observation["response_errno_number"], errno.ECONNRESET)
+        self.assertEqual(observation["response_errno_name"], "ECONNRESET")
+        self.assertEqual(observation["response_bytes"], 0)
 
     def test_response_experiment_rejects_unbounded_total_wait_before_socket_use(self):
         with mock.patch("tcp_lab.socket.socket") as socket_factory:

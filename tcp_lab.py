@@ -80,6 +80,8 @@ def probe_response(port, timeout, attempt_index):
                 "connect_errno_number": error.errno,
                 "connect_errno_name": errno.errorcode.get(error.errno, "UNKNOWN"),
                 "response_outcome": "not_attempted",
+                "response_errno_number": None,
+                "response_errno_name": None,
                 "response_bytes": 0,
                 "connect_elapsed_ms": round((time.perf_counter_ns() - connect_started) / 1_000_000, 3),
                 "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000, 3),
@@ -96,6 +98,16 @@ def probe_response(port, timeout, attempt_index):
         except TimeoutError:
             response = b""
             response_outcome = "timeout"
+            response_errno_number = None
+            response_errno_name = None
+        except OSError as error:
+            response = b""
+            response_outcome = "error"
+            response_errno_number = error.errno
+            response_errno_name = errno.errorcode.get(error.errno, "UNKNOWN")
+        else:
+            response_errno_number = None
+            response_errno_name = None
 
     return {
         "attempt_index": attempt_index,
@@ -104,6 +116,8 @@ def probe_response(port, timeout, attempt_index):
         "connect_errno_number": None,
         "connect_errno_name": None,
         "response_outcome": response_outcome,
+        "response_errno_number": response_errno_number,
+        "response_errno_name": response_errno_name,
         "response_bytes": len(response),
         "connect_elapsed_ms": connect_elapsed_ms,
         "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000, 3),
@@ -236,6 +250,9 @@ def main():
                 ),
                 "response_timeout_count": sum(
                     item["response_outcome"] == "timeout" for item in result["observations"]
+                ),
+                "response_error_count": sum(
+                    item["response_outcome"] == "error" for item in result["observations"]
                 ),
                 "observations": result["observations"],
             }
