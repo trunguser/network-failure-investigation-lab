@@ -67,6 +67,8 @@ def response_observation(attempt, source_port, response_outcome="timeout"):
         "connect_errno_number": None,
         "connect_errno_name": None,
         "response_outcome": response_outcome,
+        "response_errno_number": None,
+        "response_errno_name": None,
         "response_bytes": 1 if response_outcome == "received" else 0,
         "connect_elapsed_ms": 0.1,
         "elapsed_ms": 100.0,
@@ -179,6 +181,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
             },
             "connect_success_count": 1,
             "response_timeout_count": 1,
+            "response_error_count": 0,
             "observations": [observation or response_observation(1, 51000)],
         }
 
@@ -223,6 +226,29 @@ class EvidenceCorrelationTests(unittest.TestCase):
             result["correlations"][0]["application_response_outcome"],
             "received",
         )
+
+    def test_response_read_error_is_preserved_without_changing_packet_class(self):
+        report = self.response_report(response_observation(1, 51000, "error"))
+        report["observations"][0]["response_errno_number"] = 104
+        report["observations"][0]["response_errno_name"] = "ECONNRESET"
+        report["response_timeout_count"] = 0
+        report["response_error_count"] = 1
+
+        result = correlate(report, [flow(51000, 45000, "handshake")])
+
+        correlation = result["correlations"][0]
+        self.assertEqual(correlation["status"], "matched")
+        self.assertEqual(correlation["observed_packet_classification"], "handshake")
+        self.assertEqual(correlation["application_response_outcome"], "error")
+        self.assertEqual(correlation["application_response_errno_number"], 104)
+        self.assertEqual(correlation["application_response_errno_name"], "ECONNRESET")
+
+    def test_response_report_rejects_inconsistent_response_error_count(self):
+        report = self.response_report()
+        report["response_error_count"] = 1
+
+        with self.assertRaisesRegex(ValueError, "response error count"):
+            correlate(report, [flow(51000, 45000, "handshake")])
 
     def test_response_report_rejects_contradictory_counts(self):
         report = self.response_report()

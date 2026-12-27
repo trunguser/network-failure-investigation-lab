@@ -34,14 +34,11 @@ python3 tcp_lab.py --experiment response-timeout --attempts 3 --timeout 0.1
 ```
 
 That experiment records `connect_outcome` and `response_outcome` separately. Its expected result is
-a successful TCP connection followed by an application response timeout. It does not simulate packet
-loss or identify why a real service failed to respond. Because attempts run sequentially, their count
+a successful TCP connection followed by an application response timeout. A socket error during the
+response read is retained as `response_outcome: "error"` with its errno metadata; it does not discard
+the completed connection observation. It does not simulate packet loss or identify why a real service
+failed to respond. Because attempts run sequentially, their count
 multiplied by the timeout may not exceed 10 seconds; invalid combinations fail before socket setup.
-Each attempt uses one monotonic deadline across connection setup and the response read. A successful
-connect that consumes the deadline is recorded as a response timeout without starting a read.
-
-The report is emitted only after the loopback server confirms it accepted every connection; a
-successful client `connect()` alone does not establish application-level acceptance.
 
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the
@@ -162,10 +159,10 @@ The correlator accepts both the open-versus-closed report and the application-re
 report. For the latter, a successful connect followed by a response timeout expects packet evidence
 of a completed TCP handshake. That match supports “TCP connected before the application wait
 expired”; it does not turn the application timeout into TCP loss, firewall drop, or Wi-Fi failure.
-
-The response report accepts only zero or one received byte per attempt because the probe reads
-at most one byte. Larger counts cannot be produced by this experiment and are rejected before
-packet correlation.
+A response-read error is likewise kept at the application layer. Its errno does not change the
+expected packet class from the completed handshake, and does not establish a reset packet unless the
+correlated capture contains that evidence. Response report consumers must accept the added
+`response_error_count`, `response_errno_number`, and `response_errno_name` fields.
 
 An application observation labeled `ECONNREFUSED` must carry the corresponding Darwin or Linux
 errno number emitted by the supported experiment environments. A contradictory number/name pair is
