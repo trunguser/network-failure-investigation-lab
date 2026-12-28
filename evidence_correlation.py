@@ -43,6 +43,7 @@ RESPONSE_OBSERVATION_KEYS = {
     "response_outcome",
     "response_errno_number",
     "response_errno_name",
+    "response_elapsed_ms",
     "response_bytes",
     "connect_elapsed_ms",
     "elapsed_ms",
@@ -216,11 +217,21 @@ def validate_response_observation(observation, destination_port):
     if observation["source_port"] == destination_port:
         raise ValueError("response observation requires distinct directional endpoints")
     connect_elapsed = observation["connect_elapsed_ms"]
+    response_elapsed = observation["response_elapsed_ms"]
     elapsed = observation["elapsed_ms"]
     if (
         type(connect_elapsed) not in (int, float)
         or not math.isfinite(connect_elapsed)
         or connect_elapsed < 0
+        or (
+            observation["connect_outcome"] == "connected"
+            and (
+                type(response_elapsed) not in (int, float)
+                or not math.isfinite(response_elapsed)
+                or response_elapsed < 0
+            )
+        )
+        or (observation["connect_outcome"] == "error" and response_elapsed is not None)
         or type(elapsed) not in (int, float)
         or not math.isfinite(elapsed)
         or elapsed < connect_elapsed
@@ -380,6 +391,7 @@ def correlate(report, flows):
             result["application_response_outcome"] = observation["response_outcome"]
             result["application_response_errno_number"] = observation["response_errno_number"]
             result["application_response_errno_name"] = observation["response_errno_name"]
+            result["application_response_elapsed_ms"] = observation["response_elapsed_ms"]
         results.append(result)
     status_counts = {
         status: sum(item["status"] == status for item in results)

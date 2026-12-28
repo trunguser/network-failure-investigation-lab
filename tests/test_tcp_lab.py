@@ -76,6 +76,20 @@ class LoopbackExperimentTests(unittest.TestCase):
         self.assertEqual(observation["response_errno_name"], "ECONNRESET")
         self.assertEqual(observation["response_bytes"], 0)
 
+    def test_response_elapsed_time_is_measured_separately(self):
+        client = mock.MagicMock()
+        client.__enter__.return_value = client
+        client.recv.return_value = b"x"
+        clock = iter((1_000_000, 2_000_000, 2_500_000, 3_000_000, 7_000_000, 9_000_000))
+
+        with mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)):
+            with mock.patch("tcp_lab.time.perf_counter_ns", side_effect=lambda: next(clock)):
+                observation = tcp_lab.probe_response(43871, 0.1, 1)
+
+        self.assertEqual(observation["connect_elapsed_ms"], 0.5)
+        self.assertEqual(observation["response_elapsed_ms"], 4.0)
+        self.assertEqual(observation["elapsed_ms"], 8.0)
+
     def test_response_experiment_rejects_unbounded_total_wait_before_socket_use(self):
         with mock.patch("tcp_lab.socket.socket") as socket_factory:
             listener = socket_factory.return_value.__enter__.return_value

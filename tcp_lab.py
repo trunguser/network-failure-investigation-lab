@@ -82,12 +82,14 @@ def probe_response(port, timeout, attempt_index):
                 "response_outcome": "not_attempted",
                 "response_errno_number": None,
                 "response_errno_name": None,
+                "response_elapsed_ms": None,
                 "response_bytes": 0,
                 "connect_elapsed_ms": round((time.perf_counter_ns() - connect_started) / 1_000_000, 3),
                 "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000, 3),
             }
 
         connect_elapsed_ms = round((time.perf_counter_ns() - connect_started) / 1_000_000, 3)
+        response_started = time.perf_counter_ns()
         try:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -108,6 +110,7 @@ def probe_response(port, timeout, attempt_index):
         else:
             response_errno_number = None
             response_errno_name = None
+        response_elapsed_ms = round((time.perf_counter_ns() - response_started) / 1_000_000, 3)
 
     return {
         "attempt_index": attempt_index,
@@ -118,6 +121,7 @@ def probe_response(port, timeout, attempt_index):
         "response_outcome": response_outcome,
         "response_errno_number": response_errno_number,
         "response_errno_name": response_errno_name,
+        "response_elapsed_ms": response_elapsed_ms,
         "response_bytes": len(response),
         "connect_elapsed_ms": connect_elapsed_ms,
         "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000, 3),

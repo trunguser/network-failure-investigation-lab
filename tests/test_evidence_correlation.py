@@ -69,6 +69,7 @@ def response_observation(attempt, source_port, response_outcome="timeout"):
         "response_outcome": response_outcome,
         "response_errno_number": None,
         "response_errno_name": None,
+        "response_elapsed_ms": 99.9 if response_outcome == "timeout" else 0.4,
         "response_bytes": 1 if response_outcome == "received" else 0,
         "connect_elapsed_ms": 0.1,
         "elapsed_ms": 100.0,
@@ -196,6 +197,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(item["phase"], "application_response")
         self.assertEqual(item["application_outcome"], "connected")
         self.assertEqual(item["application_response_outcome"], "timeout")
+        self.assertEqual(item["application_response_elapsed_ms"], 99.9)
         self.assertEqual(item["observed_packet_classification"], "handshake")
 
     def test_response_timeout_does_not_match_tcp_refusal(self):
@@ -242,6 +244,16 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(correlation["application_response_outcome"], "error")
         self.assertEqual(correlation["application_response_errno_number"], 104)
         self.assertEqual(correlation["application_response_errno_name"], "ECONNRESET")
+        self.assertEqual(correlation["application_response_elapsed_ms"], 0.4)
+
+    def test_response_report_rejects_missing_or_invalid_response_duration(self):
+        cases = (None, -0.1, float("nan"), True)
+        for response_elapsed in cases:
+            with self.subTest(response_elapsed=response_elapsed):
+                report = self.response_report()
+                report["observations"][0]["response_elapsed_ms"] = response_elapsed
+                with self.assertRaisesRegex(ValueError, "invalid timing"):
+                    correlate(report, [flow(51000, 45000, "handshake")])
 
     def test_response_report_rejects_inconsistent_response_error_count(self):
         report = self.response_report()
@@ -489,6 +501,7 @@ class EvidenceCorrelationTests(unittest.TestCase):
             "connect_errno_number": 999,
             "connect_errno_name": "ECONNREFUSED",
             "response_outcome": "not_attempted",
+            "response_elapsed_ms": None,
             "response_bytes": 0,
         })
         report = self.response_report(item)

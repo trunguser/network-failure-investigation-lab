@@ -33,8 +33,11 @@ accepts each connection but deliberately sends no bytes:
 python3 tcp_lab.py --experiment response-timeout --attempts 3 --timeout 0.1
 ```
 
-That experiment records `connect_outcome` and `response_outcome` separately. Its expected result is
-a successful TCP connection followed by an application response timeout. A socket error during the
+That experiment records `connect_outcome` and `response_outcome` separately, along with measured
+`connect_elapsed_ms` and `response_elapsed_ms` stages. Response duration is measured directly with a
+monotonic clock rather than calculated by subtracting rounded totals. A failed connect has a null
+response duration because the response stage was not entered. Its expected result is a successful
+TCP connection followed by an application response timeout. A socket error during the
 response read is retained as `response_outcome: "error"` with its errno metadata; it does not discard
 the completed connection observation. It does not simulate packet loss or identify why a real service
 failed to respond. Because attempts run sequentially, their count
@@ -162,7 +165,8 @@ expired”; it does not turn the application timeout into TCP loss, firewall dro
 A response-read error is likewise kept at the application layer. Its errno does not change the
 expected packet class from the completed handshake, and does not establish a reset packet unless the
 correlated capture contains that evidence. Response report consumers must accept the added
-`response_error_count`, `response_errno_number`, and `response_errno_name` fields.
+`response_error_count`, `response_errno_number`, `response_errno_name`, and
+`response_elapsed_ms` fields.
 
 An application observation labeled `ECONNREFUSED` must carry the corresponding Darwin or Linux
 errno number emitted by the supported experiment environments. A contradictory number/name pair is

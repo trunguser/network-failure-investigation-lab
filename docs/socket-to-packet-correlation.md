@@ -22,7 +22,9 @@ An errno from a response read is recorded separately from connect errno. The cor
 expects the handshake for a successful `connect()`; it does not infer a reset flag from the read
 error. Response reports now include `response_error_count`, and each response observation includes
 nullable `response_errno_number` and `response_errno_name` fields. Consumers of the JSON report must
-account for this schema addition.
+also account for `response_elapsed_ms`. Connection and response durations are measured directly
+with a monotonic clock, not derived by subtracting rounded values. A failed connection has no
+response duration because no response read was attempted.
 
 ## Fixture-based verification
 
