@@ -25,6 +25,9 @@ nullable `response_errno_number` and `response_errno_name` fields. Consumers of 
 also account for `response_elapsed_ms`. Connection and response durations are measured directly
 with a monotonic clock, not derived by subtracting rounded values. A failed connection has no
 response duration because no response read was attempted.
+The correlator rejects a response report whose connect and response durations exceed its total
+elapsed duration, allowing 0.001 ms for independent rounding to three decimal places. Consistent
+timing fields are an input integrity check; they do not establish a packet-level cause.
 
 ## Fixture-based verification
 

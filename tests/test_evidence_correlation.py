@@ -255,6 +255,21 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid timing"):
                     correlate(report, [flow(51000, 45000, "handshake")])
 
+    def test_response_report_rejects_impossible_stage_timing(self):
+        report = self.response_report()
+        report["observations"][0]["response_elapsed_ms"] = 100.0
+
+        with self.assertRaisesRegex(ValueError, "stage durations exceed total"):
+            correlate(report, [flow(51000, 45000, "handshake")])
+
+    def test_response_report_allows_one_microsecond_rounding_gap(self):
+        report = self.response_report()
+        report["observations"][0]["response_elapsed_ms"] = 99.901
+
+        result = correlate(report, [flow(51000, 45000, "handshake")])
+
+        self.assertEqual(result["correlations"][0]["status"], "matched")
+
     def test_response_report_rejects_inconsistent_response_error_count(self):
         report = self.response_report()
         report["response_error_count"] = 1

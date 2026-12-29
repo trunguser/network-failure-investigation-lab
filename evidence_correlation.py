@@ -237,6 +237,11 @@ def validate_response_observation(observation, destination_port):
         or elapsed < connect_elapsed
     ):
         raise ValueError("response observation has invalid timing")
+    if (
+        response_elapsed is not None
+        and connect_elapsed + response_elapsed > elapsed + 0.001000001
+    ):
+        raise ValueError("response observation stage durations exceed total elapsed time")
     response_bytes = observation["response_bytes"]
     if type(response_bytes) is not int or not 0 <= response_bytes <= 1:
         raise ValueError("response observation has an invalid byte count")
