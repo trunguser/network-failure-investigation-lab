@@ -173,6 +173,9 @@ The correlator accepts both the open-versus-closed report and the application-re
 report. For the latter, a successful connect followed by a response timeout expects packet evidence
 of a completed TCP handshake. That match supports “TCP connected before the application wait
 expired”; it does not turn the application timeout into TCP loss, firewall drop, or Wi-Fi failure.
+A response outcome in an imported socket report must be a supported text value; an array, object,
+number, or boolean is rejected as invalid evidence before packet correlation rather than producing
+a traceback. Rejection of malformed evidence is not a network observation.
 A response-read error is likewise kept at the application layer. Its errno does not change the
 expected packet class from the completed handshake, and does not establish a reset packet unless the
 correlated capture contains that evidence. Response report consumers must accept the added
