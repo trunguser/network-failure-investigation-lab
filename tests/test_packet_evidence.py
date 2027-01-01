@@ -237,6 +237,26 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertEqual(flow["classification"], "handshake")
         self.assertEqual(flow["handshake_ack_validation"], "validated")
 
+    def test_relative_tcpdump_ack_is_not_absolute_ack_evidence(self):
+        opening = (
+            "12:00:00.000001 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [S], seq 100",
+            "12:00:00.000002 IP 127.0.0.1.45000 > "
+            "127.0.0.1.51000: Flags [S.], seq 200, ack 101",
+        )
+        final_ack = (
+            "12:00:00.000003 IP 127.0.0.1.51000 > "
+            "127.0.0.1.45000: Flags [.], ack {}"
+        )
+
+        relative = classify_flows(parse_tcpdump("\n".join((*opening, final_ack.format(1)))))[0]
+        absolute = classify_flows(parse_tcpdump("\n".join((*opening, final_ack.format(201)))))[0]
+
+        self.assertEqual(relative["classification"], "unclassified")
+        self.assertEqual(relative["handshake_ack_validation"], "mismatched")
+        self.assertEqual(absolute["classification"], "handshake")
+        self.assertEqual(absolute["handshake_ack_validation"], "validated")
+
     def test_closed_fixture_is_refusal(self):
         events = parse_tcpdump((FIXTURES / "closed.txt").read_text())
         self.assertEqual([item["event"] for item in events], ["SYN", "RST-ACK"])

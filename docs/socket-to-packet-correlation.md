@@ -34,6 +34,10 @@ timing fields are an input integrity check; they do not establish a packet-level
 The files under `tests/fixtures/` are minimal, sanitized parser inputs. They contain only
 `127.0.0.1` and illustrative ports. They verify that the parser recognizes a handshake and a
 refusal sequence; they are not presented as a newly captured trace from a user's machine.
+The numeric ACK fixtures use absolute TCP sequence values. A new capture used for strict ACK
+validation needs `tcpdump -S`: default relative numbering can print the final handshake ACK as
+`ack 1` while the SYN-ACK sequence is shown as an absolute value. A numeric mismatch from
+mixed numbering is a capture-format limitation, not evidence that the network sent a bad ACK.
 
 ```bash
 python3 packet_evidence.py tests/fixtures/listening.txt
@@ -63,6 +67,8 @@ The repository stores only [sanitized packet headers](evidence/macos-loopback-20
 Sequence numbers, TCP options, terminal identity, and unrelated output were removed. These two runs
 support the socket-to-packet correlation for this macOS loopback experiment. They do not establish
 a firewall, Wi-Fi, routing, or packet-loss cause, and their one-sample timings are not a benchmark.
+The user-supplied capture used tcpdump's default numbering and does not support retrospective
+numeric ACK validation. Its sanitized flags and direction remain the evidence described above.
 
 The evidence can be checked reproducibly with an explicit invariant:
 

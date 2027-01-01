@@ -57,7 +57,12 @@ python3 packet_evidence.py tests/fixtures/listening.txt
 python3 packet_evidence.py tests/fixtures/closed.txt
 ```
 
-Standalone packet inspection also reports ACK validation strength. To reject missing sequence
+Standalone packet inspection also reports ACK validation strength. For a new capture intended
+for numeric ACK validation, run `tcpdump` with `-S` so sequence and acknowledgement numbers
+are printed in the same absolute number space. Without `-S`, tcpdump may print a relative
+ACK such as `ack 1` after an absolute SYN-ACK sequence; the parser correctly reports a
+numeric mismatch, but that mismatch alone does not establish a malformed TCP exchange.
+To reject missing sequence
 metadata, conflicting acknowledgements, unclassified flows, or an empty evidence set, enable the
 opt-in strict policy:
 
@@ -247,7 +252,7 @@ evidence table and interpretation boundary.
 Choose an unused local port, then start this in a second Terminal before running the experiment:
 
 ```bash
-sudo tcpdump -i lo0 -nn -tttt -l -s 96 'tcp and host 127.0.0.1 and port 43871'
+sudo tcpdump -i lo0 -nn -tttt -l -S -s 96 'tcp and host 127.0.0.1 and port 43871'
 ```
 
 In the first Terminal run:
@@ -258,6 +263,8 @@ python3 tcp_lab.py --port 43871 --attempts 1
 
 Stop `tcpdump` with Control-C. Review and sanitize the text before sharing it. Do not commit PCAP,
 unrelated traffic, hostnames, usernames, private addresses, or personal domains.
+Keep `-S` when collecting a new trace for `--require-ack-validation`; do not convert a prior
+relative-number capture into absolute-number evidence by relabeling its text.
 
 ## Verification categories
 
