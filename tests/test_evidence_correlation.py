@@ -272,6 +272,32 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid timing"):
                     correlate(report, [flow(51000, 45000, "handshake")])
 
+    def test_response_outcome_must_be_text_before_packet_correlation(self):
+        for outcome in ([], {}, True, 1):
+            with self.subTest(outcome=outcome):
+                report = self.response_report()
+                report["observations"][0]["response_outcome"] = outcome
+                report["response_timeout_count"] = 0
+
+                with self.assertRaisesRegex(ValueError, "invalid response outcome"):
+                    validate_socket_report(report)
+
+                with (
+                    tempfile.NamedTemporaryFile("w", encoding="utf-8") as socket_file,
+                    tempfile.NamedTemporaryFile("w", encoding="utf-8") as packet_file,
+                ):
+                    json.dump(report, socket_file)
+                    socket_file.flush()
+                    completed = subprocess.run(
+                        [sys.executable, "evidence_correlation.py", socket_file.name, packet_file.name],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                self.assertEqual(completed.returncode, 2)
+                self.assertIn("invalid response outcome", completed.stderr)
+                self.assertNotIn("Traceback", completed.stderr)
+
     def test_response_report_rejects_impossible_stage_timing(self):
         report = self.response_report()
         report["observations"][0]["response_elapsed_ms"] = 100.0

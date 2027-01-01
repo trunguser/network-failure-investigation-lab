@@ -216,6 +216,8 @@ def validate_response_observation(observation, destination_port):
         raise ValueError("response observation has an invalid source port")
     if observation["source_port"] == destination_port:
         raise ValueError("response observation requires distinct directional endpoints")
+    if type(observation["response_outcome"]) is not str:
+        raise ValueError("response observation has an invalid response outcome")
     connect_elapsed = observation["connect_elapsed_ms"]
     response_elapsed = observation["response_elapsed_ms"]
     elapsed = observation["elapsed_ms"]
