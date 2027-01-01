@@ -225,11 +225,17 @@ def validate_response_observation(observation, destination_port):
         or connect_elapsed < 0
         or (
             observation["connect_outcome"] == "connected"
+            and observation["response_outcome"] != "not_attempted"
             and (
                 type(response_elapsed) not in (int, float)
                 or not math.isfinite(response_elapsed)
                 or response_elapsed < 0
             )
+        )
+        or (
+            observation["connect_outcome"] == "connected"
+            and observation["response_outcome"] == "not_attempted"
+            and response_elapsed is not None
         )
         or (observation["connect_outcome"] == "error" and response_elapsed is not None)
         or type(elapsed) not in (int, float)
@@ -250,7 +256,7 @@ def validate_response_observation(observation, destination_port):
     if observation["connect_outcome"] == "connected":
         if observation["connect_errno_number"] is not None or observation["connect_errno_name"] is not None:
             raise ValueError("connected response observation cannot contain errno")
-        if observation["response_outcome"] not in {"received", "closed", "timeout", "error"}:
+        if observation["response_outcome"] not in {"received", "closed", "timeout", "error", "not_attempted"}:
             raise ValueError("connected response observation has an invalid response outcome")
         if observation["response_outcome"] == "error":
             if response_errno_number is not None and (

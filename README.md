@@ -43,6 +43,12 @@ the completed connection observation. It does not simulate packet loss or identi
 failed to respond. Because attempts run sequentially, their count
 multiplied by the timeout may not exceed 10 seconds; invalid combinations fail before socket setup.
 
+If connection setup exhausts the shared deadline before a response read begins, the observation
+keeps `connect_outcome: "connected"` but records `response_outcome: "not_attempted"` and a null
+`response_elapsed_ms`. It is excluded from `response_timeout_count`; the CLI reports that the
+response-timeout hypothesis differed from this run. This is a report schema change for consumers
+that previously assumed every connected observation entered the response-read stage.
+
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the
 outcome in this lab, but the sample is too small and uncontrolled for benchmarking.

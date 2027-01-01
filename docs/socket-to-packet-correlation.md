@@ -12,6 +12,7 @@ This case study keeps three levels separate:
 | --- | --- | --- | --- |
 | `connect()` returns successfully during the listening phase | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | The TCP handshake completed before the application observed success | Internet latency, remote reachability, or service health beyond `connect()` |
 | `connect()` raises `ECONNREFUSED` during the closed phase | `SYN` → `RST` or `RST-ACK` for the same loopback flow | The refusal is consistent with an immediate reset from a port that was not listening | Firewall policy, packet loss, routing failure, or Wi-Fi failure |
+| `connect()` succeeds after the response budget is exhausted, before `recv()` starts | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the response read was not attempted | Whether an application byte would have arrived during a read |
 | `connect()` succeeds, then the response read returns a socket error | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the application read then reported an errno | A reset packet or its cause unless that packet is present in the capture |
 | First-attempt elapsed time differs from later attempts | No fixture event explains process scheduling or setup cost | The measured interval differed in that run | A TCP performance regression or a cause for the difference |
 
@@ -25,6 +26,10 @@ nullable `response_errno_number` and `response_errno_name` fields. Consumers of 
 also account for `response_elapsed_ms`. Connection and response durations are measured directly
 with a monotonic clock, not derived by subtracting rounded values. A failed connection has no
 response duration because no response read was attempted.
+A connected observation can also have `response_outcome: "not_attempted"` and a null response
+duration when its shared deadline expires before the read starts. This differs from a read that
+actually times out; it does not increase `response_timeout_count`. The packet correlation still
+expects a handshake because the connection completed, while making no claim about a response wait.
 The correlator rejects a response report whose connect and response durations exceed its total
 elapsed duration, allowing 0.001 ms for independent rounding to three decimal places. Consistent
 timing fields are an input integrity check; they do not establish a packet-level cause.

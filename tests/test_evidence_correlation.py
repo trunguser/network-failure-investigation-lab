@@ -200,6 +200,23 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(item["application_response_elapsed_ms"], 99.9)
         self.assertEqual(item["observed_packet_classification"], "handshake")
 
+    def test_connected_without_remaining_read_budget_has_no_response_evidence(self):
+        item = response_observation(1, 51000)
+        item["response_outcome"] = "not_attempted"
+        item["response_elapsed_ms"] = None
+        report = self.response_report(item)
+        report["response_timeout_count"] = 0
+
+        result = correlate(report, [flow(51000, 45000, "handshake")])
+
+        self.assertTrue(result["evidence_complete"])
+        self.assertEqual(result["correlations"][0]["application_response_outcome"], "not_attempted")
+        self.assertIsNone(result["correlations"][0]["application_response_elapsed_ms"])
+
+        item["response_elapsed_ms"] = 0.1
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            correlate(report, [flow(51000, 45000, "handshake")])
+
     def test_response_timeout_does_not_match_tcp_refusal(self):
         result = correlate(
             self.response_report(),
