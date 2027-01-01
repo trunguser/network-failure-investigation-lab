@@ -1,5 +1,8 @@
 import errno
+import io
+import json
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 import subprocess
 import sys
@@ -59,8 +62,32 @@ class LoopbackExperimentTests(unittest.TestCase):
                 observation = tcp_lab.probe_response(43871, 0.05, 1)
 
         self.assertEqual(observation["connect_outcome"], "connected")
-        self.assertEqual(observation["response_outcome"], "timeout")
+        self.assertEqual(observation["response_outcome"], "not_attempted")
+        self.assertIsNone(observation["response_elapsed_ms"])
+        self.assertEqual(observation["response_bytes"], 0)
         client.recv.assert_not_called()
+
+    def test_unattempted_read_does_not_count_as_response_timeout(self):
+        observation = {
+            "connect_outcome": "connected",
+            "response_outcome": "not_attempted",
+        }
+        result = {
+            "target": "127.0.0.1", "port": 43871, "attempts": 1,
+            "timeout_seconds": 0.1, "observations": [observation],
+        }
+        output = io.StringIO()
+        with (
+            mock.patch("tcp_lab.run_response_timeout", return_value=result),
+            mock.patch("sys.argv", ["tcp_lab.py", "--experiment", "response-timeout", "--attempts", "1"]),
+            redirect_stdout(output),
+            self.assertRaisesRegex(SystemExit, "Response phase differed"),
+        ):
+            tcp_lab.main()
+
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["connect_success_count"], 1)
+        self.assertEqual(report["response_timeout_count"], 0)
 
     def test_response_read_os_error_is_preserved_as_observation(self):
         client = mock.MagicMock()

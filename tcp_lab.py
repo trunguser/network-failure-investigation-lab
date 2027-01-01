@@ -89,28 +89,33 @@ def probe_response(port, timeout, attempt_index):
             }
 
         connect_elapsed_ms = round((time.perf_counter_ns() - connect_started) / 1_000_000, 3)
-        response_started = time.perf_counter_ns()
-        try:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError
-            client.settimeout(remaining)
-            response = client.recv(1)
-            response_outcome = "received" if response else "closed"
-        except TimeoutError:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             response = b""
-            response_outcome = "timeout"
+            response_outcome = "not_attempted"
             response_errno_number = None
             response_errno_name = None
-        except OSError as error:
-            response = b""
-            response_outcome = "error"
-            response_errno_number = error.errno
-            response_errno_name = errno.errorcode.get(error.errno, "UNKNOWN")
+            response_elapsed_ms = None
         else:
-            response_errno_number = None
-            response_errno_name = None
-        response_elapsed_ms = round((time.perf_counter_ns() - response_started) / 1_000_000, 3)
+            response_started = time.perf_counter_ns()
+            try:
+                client.settimeout(remaining)
+                response = client.recv(1)
+                response_outcome = "received" if response else "closed"
+            except TimeoutError:
+                response = b""
+                response_outcome = "timeout"
+                response_errno_number = None
+                response_errno_name = None
+            except OSError as error:
+                response = b""
+                response_outcome = "error"
+                response_errno_number = error.errno
+                response_errno_name = errno.errorcode.get(error.errno, "UNKNOWN")
+            else:
+                response_errno_number = None
+                response_errno_name = None
+            response_elapsed_ms = round((time.perf_counter_ns() - response_started) / 1_000_000, 3)
 
     return {
         "attempt_index": attempt_index,
