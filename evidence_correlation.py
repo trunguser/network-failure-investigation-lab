@@ -547,7 +547,7 @@ def correlate_reports(reports, flows):
     return summary
 
 
-def evaluate_policy(result, require_ack_validation=False):
+def evaluate_policy(result, require_ack_validation=False, *, require_read_timeout=False):
     failures = []
     if not result["evidence_complete"]:
         failures.append({
@@ -562,11 +562,22 @@ def evaluate_policy(result, require_ack_validation=False):
             "code": "ack_validation_incomplete",
             "details": {"ack_validation_counts": result["ack_validation_counts"]},
         })
+    if require_read_timeout:
+        reads = result.get("read_summary")
+        if reads is None or reads["outcomes"]["timeout"] == 0:
+            failures.append({
+                "code": "read_timeout_not_observed",
+                "details": {
+                    "attempted_reads": reads["attempted"] if reads else 0,
+                    "response_report_present": reads is not None,
+                },
+            })
     return {
         "passed": not failures,
         "requirements": {
             "evidence_set_closed": True,
             "ack_validation_required": require_ack_validation,
+            "read_timeout_required": require_read_timeout,
         },
         "failures": failures,
     }
@@ -577,6 +588,10 @@ def main(argv=None):
     parser.add_argument(
         "--companion-report", action="append", default=[], metavar="JSON",
         help="include one additional socket report from the same run",
+    )
+    parser.add_argument(
+        "--require-read-timeout", action="store_true",
+        help="require at least one socket observation of a read timeout",
     )
     parser.add_argument("socket_json")
     parser.add_argument("tcpdump_text")
@@ -604,7 +619,9 @@ def main(argv=None):
         result = correlate_reports(reports, flows)
     except ValueError as error:
         parser.error(f"invalid evidence input: {error}")
-    policy = evaluate_policy(result, args.require_ack_validation)
+    policy = evaluate_policy(
+        result, args.require_ack_validation, require_read_timeout=args.require_read_timeout,
+    )
     result["policy"] = policy
     print(json.dumps(result, indent=2))
     failures = {failure["code"]: failure for failure in policy["failures"]}
@@ -622,6 +639,8 @@ def main(argv=None):
             f"{counts['mismatched']} mismatched, "
             f"{counts['unattributed']} unattributed observation(s)"
         )
+    if "read_timeout_not_observed" in failures:
+        raise SystemExit("no application read timeout was observed")
 
 
 if __name__ == "__main__":
