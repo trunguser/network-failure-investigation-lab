@@ -85,6 +85,8 @@ def parse_tcpdump(text):
         destination_port = int(match.group("dst_port"))
         if not 1 <= source_port <= 65535 or not 1 <= destination_port <= 65535:
             raise ValueError(f"invalid TCP endpoint at line {line_number}")
+        if source_port == destination_port:
+            raise ValueError(f"loopback evidence requires distinct TCP endpoints at line {line_number}")
         event = classify_flags(match.group("flags"))
         if event is None:
             raise ValueError(f"unsupported TCP flags at line {line_number}")

@@ -152,6 +152,13 @@ class PacketEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "malformed TCP packet evidence at line 1"):
             parse_tcpdump(raw)
 
+    def test_packet_requires_distinct_loopback_endpoints(self):
+        for fixture, source in (("listening.txt", "51000"), ("closed.txt", "51001")):
+            with self.subTest(fixture=fixture):
+                raw = (FIXTURES / fixture).read_text().replace(source, "45000")
+                with self.assertRaisesRegex(ValueError, "distinct TCP endpoints at line 1"):
+                    parse_tcpdump(raw)
+
     def test_invalid_tcpdump_timestamp_is_rejected(self):
         raw = "25:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]"
         with self.assertRaisesRegex(ValueError, "invalid tcpdump timestamp at line 1"):
