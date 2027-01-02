@@ -182,6 +182,10 @@ correlated capture contains that evidence. Response report consumers must accept
 `response_error_count`, `response_errno_number`, `response_errno_name`, and
 `response_elapsed_ms` fields.
 
+If a connect exception supplies no errno, both experiments record a null errno number with
+the name `UNKNOWN`. This pair preserves an application error without predicting a packet
+classification or identifying a timeout. A named connect error still requires a positive number.
+
 An application observation labeled `ECONNREFUSED` must carry the corresponding Darwin or Linux
 errno number emitted by the supported experiment environments. A contradictory number/name pair is
 invalid report evidence and cannot be used to predict a packet-level refusal. Other errno values

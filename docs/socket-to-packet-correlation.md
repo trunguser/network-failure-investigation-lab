@@ -222,6 +222,10 @@ than packet arrival order. A backward timestamp fails closed instead of allowing
 records to create a sequence whose textual order conflicts with its capture time. This check does
 not align packet time with the application's monotonic clock.
 
+If a connect exception supplies no errno, both experiments record a null errno number with
+the name `UNKNOWN`. This pair preserves an application error without predicting a packet
+classification or identifying a timeout. A named connect error still requires a positive number.
+
 The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;
 indexes must be sequential; phase labels must match their containing section; elapsed values must be
