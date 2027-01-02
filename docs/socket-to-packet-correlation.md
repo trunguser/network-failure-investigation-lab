@@ -121,8 +121,8 @@ unclassified instead of discarding the conflicting packet record.
 Multiple candidates for one directional identity are `ambiguous`; the verifier does not silently
 select the first. A candidate flow is consumed at most once.
 The producer retries an ephemeral source port that collides with the destination port. The verifier
-also rejects such a report because identical initiator and responder endpoints cannot provide a
-directional correlation key; rejection does not diagnose why a hand-edited report contains it.
+rejects such a report, and the packet parser rejects identical endpoints before classification.
+A self-directed tuple cannot establish which side sent a reply in this two-endpoint experiment.
 
 The verifier reports `matched`, `missing`, `mismatched`, or `ambiguous` for each observation. Missing
 means the capture does not contain enough evidence; it does not establish timeout, firewall policy,
