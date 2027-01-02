@@ -352,6 +352,8 @@ def expected_classification(observation):
 
 def correlate(report, flows):
     observations = validate_socket_report(report)
+    # Attribution and unused-flow accounting must see the same input.
+    flows = tuple(flows)
     destination_port = report["parameters"]["port"]
     destination = f"127.0.0.1.{destination_port}"
     # All observations share the loopback addresses and one destination port.
