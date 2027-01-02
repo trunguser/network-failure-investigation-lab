@@ -10,8 +10,9 @@ This case study keeps three levels separate:
 
 | Application observation | Packet evidence | Supported conclusion | Not established |
 | --- | --- | --- | --- |
-| `connect()` returns successfully during the listening phase | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | The TCP handshake completed before the application observed success | Internet latency, remote reachability, or service health beyond `connect()` |
+| `connect()` returns successfully during the listening phase | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | The capture shows a completed handshake for the successful connection | Internet latency, remote reachability, or service health beyond `connect()` |
 | `connect()` raises `ECONNREFUSED` during the closed phase | `SYN` → `RST` or `RST-ACK` for the same loopback flow | The refusal is consistent with an immediate reset from a port that was not listening | Firewall policy, packet loss, routing failure, or Wi-Fi failure |
+| `connect()` succeeds and `recv(1)` times out | Completed handshake and zero captured payload bytes in the [January run](same-run-loopback.md) | The socket connected and the read expired without a byte | Why an arbitrary peer would be silent, or exactly when the read expired on the packet clock |
 | `connect()` succeeds after the response budget is exhausted, before `recv()` starts | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the response read was not attempted | Whether an application byte would have arrived during a read |
 | `connect()` succeeds, then the response read returns a socket error | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the application read then reported an errno | A reset packet or its cause unless that packet is present in the capture |
 | First-attempt elapsed time differs from later attempts | No fixture event explains process scheduling or setup cost | The measured interval differed in that run | A TCP performance regression or a cause for the difference |
@@ -68,7 +69,7 @@ flows:
 | 09:28:58 | client `65019`: `SYN` → `SYN-ACK` → `ACK` | client `65020`: `SYN` → `RST-ACK` |
 | 09:29:07 | client `65029`: `SYN` → `SYN-ACK` → `ACK` | client `65030`: `SYN` → `RST-ACK` |
 
-The repository stores only [sanitized packet headers](evidence/macos-loopback-2026-12-07.txt).
+For these December runs the repository stores only [sanitized packet headers](evidence/macos-loopback-2026-12-07.txt).
 Sequence numbers, TCP options, terminal identity, and unrelated output were removed. These two runs
 support the socket-to-packet correlation for this macOS loopback experiment. They do not establish
 a firewall, Wi-Fi, routing, or packet-loss cause, and their one-sample timings are not a benchmark.
@@ -84,6 +85,10 @@ python3 packet_evidence.py docs/evidence/macos-loopback-2026-12-07.txt \
 
 This verifies flow count, flag order, and packet direction. It does not turn the capture into proof
 of causes outside the loopback experiment.
+
+The [January 2027 case study](same-run-loopback.md) pairs two socket reports with one
+separate capture made with absolute TCP numbering. Its public replay translates both
+ends of each sequence comparison consistently. It adds no metadata to the December records.
 
 ## Strict directional correlation for future runs
 
