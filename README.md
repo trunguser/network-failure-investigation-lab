@@ -114,6 +114,10 @@ initiating SYN sequence number, including 32-bit sequence wrap; a conflict is `u
 `not_applicable`, so sanitized evidence with removed sequence numbers does not imply numerical ACK
 validation. A plain directional `RST` remains supported because it has no ACK field to validate.
 
+In this lab the client sends no data during connection setup. If the final handshake ACK
+includes a sequence number, it must agree with the next client sequence implied by the SYN
+and the server's acknowledgement wherever available. This extra check cannot supply a missing ACK.
+
 The JSON output includes a `policy` object for automation. `passed` is the combined decision,
 `requirements` records the active count and ACK rules, and `failures` contains stable codes with
 bounded details. Packet inspection can report `classification_count_mismatch` and

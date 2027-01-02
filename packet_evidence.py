@@ -228,6 +228,15 @@ def handshake_ack_validation(events):
         and events[ack_index]["destination"] == responder
     ):
         return "not_applicable"
+    # In this lab the client sends no data during the opening exchange.
+    final_sequence = events[ack_index]["sequence_number"]
+    if final_sequence is not None:
+        syn_sequence = events[0]["sequence_number"]
+        server_ack = events[syn_ack_index]["acknowledgement_number"]
+        if syn_sequence is not None and final_sequence != (syn_sequence + 1) % TCP_SEQUENCE_MODULUS:
+            return "mismatched"
+        if server_ack is not None and final_sequence != server_ack:
+            return "mismatched"
     pairs = (
         (events[0]["sequence_number"], events[syn_ack_index]["acknowledgement_number"]),
         (events[syn_ack_index]["sequence_number"], events[ack_index]["acknowledgement_number"]),
