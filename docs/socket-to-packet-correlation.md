@@ -256,3 +256,11 @@ above.
 Test fixtures are synthetic, sanitized inputs used to protect invariants. They are not described as
 new packet captures. Remaining limits include clock-domain alignment, truncated capture, dropped
 packets, retransmission ambiguity, NAT outside this loopback scope, and OS-specific TCP behavior.
+
+## Interpreting a mismatch
+
+Inspect `mismatch_reason` before treating a mismatch as a contradiction.
+`no_packet_expectation` means the socket error lacks a supported mapping.
+Otherwise, `unclassified_flow` means the candidate does not establish a
+supported exchange. Only `classification_conflict` indicates two different
+supported classes. All three fail closure. Other statuses carry null.

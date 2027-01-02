@@ -525,6 +525,20 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["ack_validation_counts"]["unattributed"], 1)
         self.assertFalse(result["ack_validation_complete"])
 
+    def test_mismatch_reason_distinguishes_inconclusive_evidence(self):
+        def reasons(flows):
+            return [row["mismatch_reason"] for row in correlate(self.report, flows)["correlations"]]
+
+        self.assertEqual(reasons(self.flows[:1]), [None, None])
+        self.assertEqual(reasons([self.flows[0], flow(51001, 45000, "handshake")]),
+                         [None, "classification_conflict"])
+        self.flows[1]["classification"] = "unclassified"
+        self.flows[1]["reset_ack_validation"] = "not_applicable"
+        self.assertEqual(reasons(self.flows), [None, "unclassified_flow"])
+        self.report["observations"]["closed"][0].update(errno_name="UNKNOWN", errno_number=None)
+        self.refresh_summaries()
+        self.assertEqual(reasons(self.flows), [None, "no_packet_expectation"])
+
     def test_classification_conflict_is_mismatched(self):
         result = correlate(
             self.report,
