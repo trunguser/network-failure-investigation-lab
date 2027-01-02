@@ -115,7 +115,7 @@ combining endpoints from one fragment with flags from another. Packet records mu
 complete input line and begin with
 the timestamp and `IP` marker emitted by the documented tcpdump command; packet-shaped prose is not
 accepted as capture evidence. Timestamps must be valid, use one format throughout the input, and be
-non-decreasing because packet sequence classification relies on capture order.
+non-decreasing at the full fractional precision printed in the capture.
 Each packet may contain at most one sequence number and one acknowledgement number. Duplicate TCP
 number metadata is rejected instead of selecting one value from ambiguous evidence.
 An acknowledgement number is accepted only when the packet flags include ACK. A sanitized record
