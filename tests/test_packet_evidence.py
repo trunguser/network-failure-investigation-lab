@@ -503,6 +503,27 @@ class PacketEvidenceTests(unittest.TestCase):
         )
         self.assertEqual([len(flow["events"]) for flow in flows], [7, 1])
 
+    def test_fin_ack_is_specific_to_the_fin_sequence(self):
+        for seq, sizes in ((101, [8, 1]), (105, [9])):
+            with self.subTest(repeated_fin=seq):
+                packets = (
+                    (51000, 45000, "S", "seq 100"),
+                    (45000, 51000, "S.", "seq 200, ack 101"),
+                    (51000, 45000, ".", "ack 201"),
+                    (51000, 45000, "F.", "seq 101, ack 201"),
+                    (45000, 51000, ".", "ack 102"),
+                    (51000, 45000, "F.", f"seq {seq}, ack 201"),
+                    (45000, 51000, "F.", "seq 201, ack 102"),
+                    (51000, 45000, ".", "ack 202"),
+                    (51000, 45000, ".", "ack 202"),
+                )
+                text = "\n".join(
+                    f"12:00:00 IP 127.0.0.1.{src} > 127.0.0.1.{dst}: Flags [{flags}], {fields}"
+                    for src, dst, flags, fields in packets
+                )
+                flows = classify_flows(parse_tcpdump(text))
+                self.assertEqual([len(flow["events"]) for flow in flows], sizes)
+
     def test_unrelated_ack_does_not_complete_fin_exchange(self):
         packets = (
             ("51000", "45000", "S", ", seq 100"),
