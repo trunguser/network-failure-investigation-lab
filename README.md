@@ -8,6 +8,19 @@ events on loopback. It is not a network scanner, production service, or performa
 When the same loopback TCP port moves from listening to closed, what does the socket API observe,
 which TCP flags explain those outcomes, and which causes remain unproven?
 
+## Same-run case study
+
+[Why did a read time out after a successful handshake?](docs/same-run-loopback.md)
+On January 2, 2027, a macOS loopback run paired three socket observations with
+18 packets. Two connections completed the handshake. Only one attempted a read,
+which timed out while the server held the socket open without sending data.
+The attempt against the closed listener received a reset acknowledging its SYN.
+
+The case study includes two sanitized socket reports, a single packet timeline
+and [offline replay commands](docs/same-run-loopback.md#replay-without-a-listener-or-capture-privileges).
+All three flows passed numeric ACK checks. The packet timeline shows when the
+client closed, while the socket report identifies which operation timed out.
+
 ## Experiment boundary
 
 - IPv4 loopback only; the target is fixed at `127.0.0.1`.
@@ -286,7 +299,7 @@ relative-number capture into absolute-number evidence by relabeling its text.
 - **Fixture-based verification:** unit tests parse the sanitized loopback fixtures.
 - **User-observed evidence:** only output actually supplied from a user's socket run and matching capture.
 
-Two user-observed macOS runs now correlate successful connections with completed handshakes and
+Two December 2026 macOS runs correlate successful connections with completed handshakes and
 `ECONNREFUSED` with reset acknowledgements. The reviewed, sanitized packet headers and evidence
 limits are recorded in [socket-to-packet correlation](docs/socket-to-packet-correlation.md).
 
@@ -310,8 +323,8 @@ python3 -m unittest discover -s tests -v
 Loopback timing does not represent Internet latency. The experiment does not model NAT, remote
 timeouts, firewall drops, routing faults, packet loss, or Wi-Fi. Differences between a first attempt
 and later attempts remain observations until a separate controlled experiment identifies a cause.
-The next investigation should correlate a real, same-run macOS capture with the structured socket
-output, then evaluate timing components separately without treating this sample as a benchmark.
+The January case study covers a silent peer. An open question is how the observed sequence changes
+when the peer sends a byte before the deadline or closes without sending one.
 The source-port implementation uses an explicitly created and bound socket. Its elapsed values are
 not directly comparable with older runs that used `socket.create_connection()`.
 Correlation still cannot align independent clock domains. Packet loss, truncated capture,

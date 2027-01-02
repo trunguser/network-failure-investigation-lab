@@ -1,0 +1,75 @@
+{
+  "experiment": "tcp-loopback-open-vs-closed",
+  "parameters": {
+    "target": "127.0.0.1",
+    "port": 41001,
+    "attempts_per_phase": 1,
+    "timeout_seconds": 1.0
+  },
+  "observations": {
+    "listening": [
+      {
+        "outcome": "connected",
+        "errno_number": null,
+        "errno_name": null,
+        "source_port": 42001,
+        "phase": "listening",
+        "attempt_index": 1,
+        "elapsed_ms": 0.202
+      }
+    ],
+    "closed": [
+      {
+        "outcome": "error",
+        "errno_number": 61,
+        "errno_name": "ECONNREFUSED",
+        "source_port": 42002,
+        "phase": "closed",
+        "attempt_index": 1,
+        "elapsed_ms": 0.064
+      }
+    ]
+  },
+  "listening": {
+    "sample_count": 1,
+    "success_count": 1,
+    "error_count": 0,
+    "errno_distribution": {},
+    "timing_by_outcome": {
+      "connected": {
+        "sample_count": 1,
+        "median_ms": 0.202,
+        "minimum_ms": 0.202,
+        "maximum_ms": 0.202
+      },
+      "error": {
+        "sample_count": 0,
+        "median_ms": null,
+        "minimum_ms": null,
+        "maximum_ms": null
+      }
+    }
+  },
+  "closed": {
+    "sample_count": 1,
+    "success_count": 0,
+    "error_count": 1,
+    "errno_distribution": {
+      "ECONNREFUSED": 1
+    },
+    "timing_by_outcome": {
+      "connected": {
+        "sample_count": 0,
+        "median_ms": null,
+        "minimum_ms": null,
+        "maximum_ms": null
+      },
+      "error": {
+        "sample_count": 1,
+        "median_ms": 0.064,
+        "minimum_ms": 0.064,
+        "maximum_ms": 0.064
+      }
+    }
+  }
+}
