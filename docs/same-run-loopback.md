@@ -124,6 +124,12 @@ connect report the whole stream. Its two matches still leave the third flow
 unused, so evidence closure must fail. Selecting only favorable packet lines
 without accounting for the remainder would hide this failure.
 
+In joint output, `report_summaries` lists each input in command order.
+Sum each status across those entries to recover the global status counts.
+Response entries also include their own read summary. A report can have
+all its observations matched while a separate flow remains unused. Always
+check the top-level policy for the decision on the complete stream.
+
 The replay checks consistency. The collection procedure supplies the same-run
 link. Neither a matching tuple alone nor a completed handshake identifies why
 an arbitrary remote application was silent. This experiment used one attempt
