@@ -15,4 +15,6 @@ def read_evidence_text(path, label):
     try:
         return raw.decode("utf-8", errors="strict")
     except UnicodeDecodeError as error:
-        raise ValueError(f"{label} is not valid UTF-8") from error
+        raise ValueError(
+            f"{label} is not valid UTF-8 at byte offset {error.start}"
+        ) from error
