@@ -115,6 +115,7 @@ def parse_tcpdump(text, *, records_only=False):
             )
         events.append({
             "line_number": line_number,
+            "timestamp": match.group("timestamp"),
             "source": source,
             "source_ip": match.group("src_ip"),
             "source_port": source_port,
