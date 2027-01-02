@@ -241,6 +241,8 @@ def validate_response_observation(observation, destination_port):
         raise ValueError("response observation has an invalid source port")
     if observation["source_port"] == destination_port:
         raise ValueError("response observation requires distinct directional endpoints")
+    if observation["connect_outcome"] not in ("connected", "error"):
+        raise ValueError("response observation has an unsupported connect outcome")
     if type(observation["response_outcome"]) is not str:
         raise ValueError("response observation has an invalid response outcome")
     connect_elapsed = observation["connect_elapsed_ms"]
@@ -299,7 +301,7 @@ def validate_response_observation(observation, destination_port):
             raise ValueError("non-error response observation cannot contain errno")
         if (observation["response_outcome"] == "received") != (response_bytes > 0):
             raise ValueError("response byte count does not match response outcome")
-    elif observation["connect_outcome"] == "error":
+    else:
         _validate_connect_error(
             observation["connect_errno_number"],
             observation["connect_errno_name"],
@@ -309,8 +311,6 @@ def validate_response_observation(observation, destination_port):
             raise ValueError("failed connection cannot contain a response observation")
         if response_errno_number is not None or response_errno_name is not None:
             raise ValueError("unattempted response cannot contain errno")
-    else:
-        raise ValueError("response observation has an unsupported connect outcome")
 
 
 def validate_observation(observation, phase, destination_port):

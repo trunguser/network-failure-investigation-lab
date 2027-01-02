@@ -324,6 +324,27 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 self.assertIn("invalid response outcome", completed.stderr)
                 self.assertNotIn("Traceback", completed.stderr)
 
+    def test_invalid_connect_outcome_precedes_stage_arithmetic(self):
+        report = self.response_report()
+        report["observations"][0].update(connect_outcome="unknown", response_elapsed_ms="bad")
+        with self.assertRaisesRegex(ValueError, "unsupported connect outcome"):
+            validate_socket_report(report)
+
+    def test_cli_invalid_connect_outcome_precedes_stage_arithmetic(self):
+        report = self.response_report()
+        report["observations"][0].update(connect_outcome=[], response_elapsed_ms={})
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as source:
+            json.dump(report, source)
+            source.flush()
+            result = subprocess.run(
+                [sys.executable, "evidence_correlation.py", source.name, "tests/fixtures/listening.txt"],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unsupported connect outcome", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def test_response_report_rejects_impossible_stage_timing(self):
         report = self.response_report()
         report["observations"][0]["response_elapsed_ms"] = 100.0
