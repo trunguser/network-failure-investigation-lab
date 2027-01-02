@@ -62,6 +62,10 @@ keeps `connect_outcome: "connected"` but records `response_outcome: "not_attempt
 response-timeout hypothesis differed from this run. This is a report schema change for consumers
 that previously assumed every connected observation entered the response-read stage.
 
+A read raising `TimeoutError` without an errno counts toward the response timeout hypothesis.
+A read reporting `ETIMEDOUT` retains that socket error, even when Python raises the same exception
+class. The errno alone cannot show that the configured read deadline expired.
+
 The summary reports sample, success, and error counts; errno distribution; and median, minimum,
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the
 outcome in this lab, but the sample is too small and uncontrolled for benchmarking.

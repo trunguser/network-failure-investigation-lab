@@ -103,6 +103,24 @@ class LoopbackExperimentTests(unittest.TestCase):
         self.assertEqual(observation["response_errno_name"], "ECONNRESET")
         self.assertEqual(observation["response_bytes"], 0)
 
+    def test_read_timeout_with_errno_preserves_socket_error(self):
+        cases = (
+            (TimeoutError("timed out"), "timeout", None, None),
+            (OSError(errno.ETIMEDOUT, "timed out"), "error", errno.ETIMEDOUT, "ETIMEDOUT"),
+        )
+        for error, outcome, number, name in cases:
+            with self.subTest(outcome=outcome):
+                client = mock.MagicMock()
+                client.recv.side_effect = error
+                with mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)):
+                    item = tcp_lab.probe_response(43871, 1.0, 1)
+                self.assertEqual(item["connect_outcome"], "connected")
+                self.assertEqual(item["response_outcome"], outcome)
+                self.assertEqual(item["response_errno_number"], number)
+                self.assertEqual(item["response_errno_name"], name)
+                self.assertEqual(item["response_bytes"], 0)
+                self.assertIsNotNone(item["response_elapsed_ms"])
+
     def test_response_elapsed_time_is_measured_separately(self):
         client = mock.MagicMock()
         client.__enter__.return_value = client

@@ -102,16 +102,17 @@ def probe_response(port, timeout, attempt_index):
                 client.settimeout(remaining)
                 response = client.recv(1)
                 response_outcome = "received" if response else "closed"
-            except TimeoutError:
-                response = b""
-                response_outcome = "timeout"
-                response_errno_number = None
-                response_errno_name = None
             except OSError as error:
                 response = b""
-                response_outcome = "error"
-                response_errno_number = error.errno
-                response_errno_name = errno.errorcode.get(error.errno, "UNKNOWN")
+                # The OS can also report ETIMEDOUT as a TimeoutError.
+                if isinstance(error, TimeoutError) and error.errno is None:
+                    response_outcome = "timeout"
+                    response_errno_number = None
+                    response_errno_name = None
+                else:
+                    response_outcome = "error"
+                    response_errno_number = error.errno
+                    response_errno_name = errno.errorcode.get(error.errno, "UNKNOWN")
             else:
                 response_errno_number = None
                 response_errno_name = None
