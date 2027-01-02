@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import json
 import math
+import re
 
 from evidence_io import read_evidence_text
 from packet_evidence import classify_flows, flow_ack_validation, parse_tcpdump
@@ -53,6 +54,8 @@ ECONNREFUSED_NUMBERS = {61, 111}
 
 
 def validate_errno_evidence(number, name, label):
+    if name != "UNKNOWN" and not re.fullmatch(r"E[A-Z0-9_]+", name):
+        raise ValueError(f"{label} has an invalid symbolic errno name")
     if name == "ECONNREFUSED" and number not in ECONNREFUSED_NUMBERS:
         raise ValueError(f"{label} has inconsistent ECONNREFUSED metadata")
 

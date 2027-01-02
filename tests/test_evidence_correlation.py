@@ -683,6 +683,21 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "listening summary does not match"):
             correlate(self.report, self.flows)
 
+    def test_errno_labels_are_single_symbolic_names(self):
+        item = self.report["observations"]["closed"][0]
+        read = self.response_report(response_observation(1, 51000, "error"))
+        read.update(response_timeout_count=0, response_error_count=1)
+        for name in (" ", "ECONNREFUSED ", "EIO\n", "eio", "E-IO", "E\ud800"):
+            item["errno_name"] = name
+            self.refresh_summaries()
+            read["observations"][0].update(response_errno_number=5, response_errno_name=name)
+            for report in (self.report, read):
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, "symbolic errno"):
+                    validate_socket_report(report)
+        item["errno_name"] = "E_VENDOR2"
+        self.refresh_summaries()
+        validate_socket_report(self.report)
+
     def test_rejects_non_integer_connect_summary_counts(self):
         for value in (True, 1.0):
             for path in (
