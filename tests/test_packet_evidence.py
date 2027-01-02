@@ -274,6 +274,23 @@ class PacketEvidenceTests(unittest.TestCase):
         self.assertEqual(flow["classification"], "handshake")
         self.assertEqual(flow["handshake_ack_validation"], "validated")
 
+    def test_final_ack_sequence_must_fit_the_opening_exchange(self):
+        raw = (FIXTURES / "listening.txt").read_text()
+        for opening, sequence, expected in (
+            (raw, 101, "validated"),
+            (raw, 100, "mismatched"),
+            (raw.replace(", seq 100", ""), 100, "mismatched"),
+            (raw.replace(", ack 101", ""), 100, "mismatched"),
+            (raw.replace(", ack 101", ""), 101, "unavailable"),
+            (raw.replace("seq 100", "seq 4294967295").replace("ack 101", "ack 0"), 0, "validated"),
+        ):
+            with self.subTest(opening=opening, sequence=sequence):
+                text = opening.replace("ack 201", f"seq {sequence}, ack 201")
+                flow = classify_flows(parse_tcpdump(text))[0]
+                self.assertEqual(flow["handshake_ack_validation"], expected)
+                classification = "unclassified" if expected == "mismatched" else "handshake"
+                self.assertEqual(flow["classification"], classification)
+
     def test_relative_tcpdump_ack_is_not_absolute_ack_evidence(self):
         opening = (
             "12:00:00.000001 IP 127.0.0.1.51000 > "
