@@ -350,6 +350,19 @@ def expected_classification(observation):
     return None
 
 
+def _read_summary(observations):
+    counts = Counter(item["response_outcome"] for _, item in observations)
+    failed = sum(item["connect_outcome"] == "error" for _, item in observations)
+    return {
+        "attempted": len(observations) - counts["not_attempted"],
+        "outcomes": {
+            name: counts[name] for name in ("received", "closed", "timeout", "error")
+        },
+        "skipped_after_connect": counts["not_attempted"] - failed,
+        "connect_failed": failed,
+    }
+
+
 def correlate(report, flows):
     observations = validate_socket_report(report)
     destination_port = report["parameters"]["port"]
@@ -458,7 +471,7 @@ def correlate(report, flows):
         ack_validation_counts[validation] == 0
         for validation in ("mismatched", "unavailable", "unattributed")
     )
-    return {
+    summary = {
         "observation_count": len(results),
         "matched_count": status_counts["matched"],
         "unmatched_count": len(results) - status_counts["matched"],
@@ -470,6 +483,9 @@ def correlate(report, flows):
         "evidence_complete": evidence_complete,
         "correlations": results,
     }
+    if report["experiment"] == "tcp-loopback-application-response-timeout":
+        summary["read_summary"] = _read_summary(observations)
+    return summary
 
 
 def evaluate_policy(result, require_ack_validation=False):
