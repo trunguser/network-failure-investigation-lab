@@ -199,6 +199,15 @@ class PacketEvidenceTests(unittest.TestCase):
         ))
         self.assertEqual([event["event"] for event in parse_tcpdump(raw)], ["SYN", "SYN-ACK"])
 
+    def test_direct_policy_requires_complete_integer_expectations(self):
+        summary = summarize_flows([])
+        for pair in ((None, 0), (1, None), (False, 0), (0, 0.0), (-1, 0), (0, "1")):
+            with self.subTest(pair=pair), self.assertRaises(ValueError):
+                evaluate_policy(summary, *pair)
+        self.assertTrue(evaluate_policy(summary)["passed"])
+        self.assertTrue(evaluate_policy(summary, 0, 0)["passed"])
+        self.assertFalse(evaluate_policy(summary, 1, 0)["passed"])
+
     def test_ignores_non_tcpdump_lines(self):
         self.assertEqual(parse_tcpdump("tcpdump: listening on lo0\nARP, Request who-has 127.0.0.1"), [])
 
