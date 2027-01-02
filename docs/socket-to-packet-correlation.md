@@ -14,7 +14,7 @@ This case study keeps three levels separate:
 | `connect()` raises `ECONNREFUSED` during the closed phase | `SYN` → `RST` or `RST-ACK` for the same loopback flow | The refusal is consistent with an immediate reset from a port that was not listening | Firewall policy, packet loss, routing failure, or Wi-Fi failure |
 | `connect()` succeeds and `recv(1)` times out | Completed handshake and zero captured payload bytes in the [January run](same-run-loopback.md) | The socket connected and the read expired without a byte | Why an arbitrary peer would be silent, or exactly when the read expired on the packet clock |
 | `connect()` succeeds after the response budget is exhausted, before `recv()` starts | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the response read was not attempted | Whether an application byte would have arrived during a read |
-| `connect()` succeeds, then the response read returns a socket error | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the application read then reported an errno | A reset packet or its cause unless that packet is present in the capture |
+| `connect()` succeeds, then the response read returns a socket error | `SYN` → `SYN-ACK` → `ACK` for the same loopback flow | TCP establishment completed; the application read then reported an error | A reset packet or its cause unless that packet is present in the capture |
 | First-attempt elapsed time differs from later attempts | No fixture event explains process scheduling or setup cost | The measured interval differed in that run | A TCP performance regression or a cause for the difference |
 
 `errno` is the application-visible outcome, not packet evidence. On loopback, an immediate
@@ -227,9 +227,9 @@ than packet arrival order. A backward timestamp fails closed instead of allowing
 records to create a sequence whose textual order conflicts with its capture time. This check does
 not align packet time with the application's monotonic clock.
 
-If a connect exception supplies no errno, both experiments record a null errno number with
-the name `UNKNOWN`. This pair preserves an application error without predicting a packet
-classification or identifying a timeout. A named connect error still requires a positive number.
+If a connect or read error supplies no errno, the probe records a null number with the
+name `UNKNOWN`. A specific error name requires a positive number. A read error preserves
+the successful connect. Its name alone cannot establish that a TCP reset was captured.
 
 The socket JSON is also treated as untrusted evidence input. Correlation requires the exact current
 top-level, parameter, and observation field sets. Attempt counts must agree with both phase lists;

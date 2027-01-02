@@ -57,7 +57,7 @@ def validate_errno_evidence(number, name, label):
         raise ValueError(f"{label} has inconsistent ECONNREFUSED metadata")
 
 
-def _validate_connect_error(number, name, label):
+def _validate_socket_error(number, name, label):
     if number is None and name == "UNKNOWN":
         return
     if type(number) is not int or number <= 0:
@@ -288,13 +288,7 @@ def validate_response_observation(observation, destination_port):
         if observation["response_outcome"] not in {"received", "closed", "timeout", "error", "not_attempted"}:
             raise ValueError("connected response observation has an invalid response outcome")
         if observation["response_outcome"] == "error":
-            if response_errno_number is not None and (
-                type(response_errno_number) is not int or response_errno_number <= 0
-            ):
-                raise ValueError("response read error has an invalid errno number")
-            if not isinstance(response_errno_name, str) or not response_errno_name:
-                raise ValueError("response read error requires an errno name")
-            validate_errno_evidence(response_errno_number, response_errno_name, "response read error")
+            _validate_socket_error(response_errno_number, response_errno_name, "response read error")
             if response_bytes != 0:
                 raise ValueError("response read error cannot contain response bytes")
         elif response_errno_number is not None or response_errno_name is not None:
@@ -302,7 +296,7 @@ def validate_response_observation(observation, destination_port):
         if (observation["response_outcome"] == "received") != (response_bytes > 0):
             raise ValueError("response byte count does not match response outcome")
     else:
-        _validate_connect_error(
+        _validate_socket_error(
             observation["connect_errno_number"],
             observation["connect_errno_name"],
             "response connection error",
@@ -331,7 +325,7 @@ def validate_observation(observation, phase, destination_port):
         if observation["errno_number"] is not None or observation["errno_name"] is not None:
             raise ValueError("connected observation cannot contain errno")
     elif observation["outcome"] == "error":
-        _validate_connect_error(
+        _validate_socket_error(
             observation["errno_number"],
             observation["errno_name"],
             "socket error observation",
