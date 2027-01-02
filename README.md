@@ -80,6 +80,19 @@ establish a timeout cause or confirm packet coverage.
 
 ## Packet evidence
 
+Both packet CLIs accept `--records-only` for sanitized files. For example,
+
+```sh
+python3 evidence_correlation.py tests/fixtures/read-timeout.json tests/fixtures/listening.txt --records-only --require-ack-validation
+```
+
+By default, non-packet text such as a capture footer may be ignored even
+when ACK validation passes. This option requires at least one recognized
+record and rejects unrecognized nonblank lines outside `#` comments with
+exit code 2. Existing malformed-packet checks still apply to comments.
+Original line numbers include blanks and comments. This checks the supplied
+lines only. It cannot detect records omitted before the file was saved.
+
 The narrow parser accepts sanitized `tcpdump` text and classifies `SYN`, `SYN-ACK`, `ACK`, `FIN`,
 `RST`, and `RST-ACK` events:
 

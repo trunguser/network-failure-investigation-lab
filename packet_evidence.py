@@ -64,7 +64,7 @@ def parse_tcp_number(pattern, marker_pattern, suffix, field, line_number):
     return value
 
 
-def parse_tcpdump(text):
+def parse_tcpdump(text, *, records_only=False):
     events = []
     timestamp_kind = None
     previous_timestamp = None
@@ -73,6 +73,8 @@ def parse_tcpdump(text):
         if not match:
             if "Flags [" in line or ("127.0.0.1" in line and " > " in line):
                 raise ValueError(f"malformed TCP packet evidence at line {line_number}")
+            if records_only and line.strip() and not line.lstrip().startswith("#"):
+                raise ValueError(f"unrecognized input at line {line_number}")
             continue
         if line.count(" IP ") != 1 or line.count(" > ") != 1:
             raise ValueError(f"duplicate TCP packet framing at line {line_number}")
@@ -124,6 +126,8 @@ def parse_tcpdump(text):
             "sequence_number": sequence_number,
             "acknowledgement_number": acknowledgement_number,
         })
+    if records_only and not events:
+        raise ValueError("no packet records found")
     return events
 
 
@@ -447,10 +451,16 @@ def main(argv=None):
     parser.add_argument("--expect-handshakes", type=non_negative)
     parser.add_argument("--expect-refusals", type=non_negative)
     parser.add_argument("--require-ack-validation", action="store_true")
+    parser.add_argument(
+        "--records-only", action="store_true",
+        help="require packet records and reject unrecognized non-comment lines",
+    )
     args = parser.parse_args(argv)
     try:
         _validate_expectations(args.expect_handshakes, args.expect_refusals)
-        events = parse_tcpdump(read_evidence_text(args.path, "packet evidence"))
+        events = parse_tcpdump(
+            read_evidence_text(args.path, "packet evidence"), records_only=args.records_only,
+        )
     except ValueError as error:
         parser.error(str(error))
     flows = classify_flows(events)
