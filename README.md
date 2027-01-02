@@ -78,6 +78,14 @@ An unreadable or inconsistent report exits 2 with a diagnostic on stderr.
 The check covers internal consistency only. It cannot verify a handshake,
 establish a timeout cause or confirm packet coverage.
 
+For a response report, run
+`python3 validate_report.py tests/fixtures/read-timeout.json --read-timings`.
+The timeout bucket contains a 99.9 ms read, excluding the 0.1 ms connect.
+Each outcome has its own count, minimum, median and maximum in milliseconds.
+An empty bucket has null timings. `not_attempted` counts skipped reads,
+including failed connections. A timeout measures how long the client waited,
+not how long the server would have taken to respond.
+
 ## Packet evidence
 
 Both packet CLIs accept `--records-only` for sanitized files. For example,
