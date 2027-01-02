@@ -212,6 +212,19 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive errno"):
             validate_socket_report(self.report)
 
+    def test_socket_measurements_survive_missing_packets(self):
+        closed = correlate(self.report, [])["correlations"][1]
+        self.assertEqual(closed["errno_number"], 111)
+        self.assertEqual(closed["socket_elapsed_ms"], 0.1)
+        self.assertNotIn("application_response_bytes", closed)
+        report = self.response_report(response_observation(1, 51000, "received"))
+        report["response_timeout_count"] = 0
+        row = correlate(report, [])["correlations"][0]
+        self.assertEqual(row["connect_elapsed_ms"], 0.1)
+        self.assertEqual(row["application_response_bytes"], 1)
+        self.assertEqual(row["socket_elapsed_ms"], 100.0)
+        self.assertIsNone(row["errno_number"])
+
     def test_response_timeout_matches_completed_tcp_handshake(self):
         result = correlate(
             self.response_report(),
