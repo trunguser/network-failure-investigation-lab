@@ -666,6 +666,17 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot contain errno"):
             correlate(report, self.flows)
 
+    def test_filtered_iterator_cannot_hide_an_extra_flow(self):
+        from packet_evidence import summarize_flows
+
+        flows = self.flows + [flow(51002, 45000, "handshake", line_numbers=(9,))]
+        result = correlate(self.report, iter(flows))
+        self.assertFalse(result["evidence_complete"])
+        self.assertEqual(result["unused_flow_count"], 1)
+        self.assertEqual(result, correlate(self.report, flows))
+        self.assertEqual(summarize_flows(iter(flows)), summarize_flows(flows))
+        self.assertEqual(summarize_flows(iter([])), summarize_flows([]))
+
     def test_rejects_inconsistent_refusal_errno_number(self):
         report = deepcopy(self.report)
         report["observations"]["closed"][0]["errno_number"] = 999

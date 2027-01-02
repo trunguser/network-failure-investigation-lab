@@ -354,6 +354,8 @@ def flow_ack_validation(flow):
 
 
 def summarize_flows(flows):
+    # Classification and ACK counts may receive a one-shot filtered iterable.
+    flows = tuple(flows)
     counts = {name: 0 for name in ("handshake", "refusal", "unclassified")}
     for flow in flows:
         counts[flow["classification"]] += 1
