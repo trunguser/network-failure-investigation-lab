@@ -201,15 +201,16 @@ produced is not accepted as socket evidence.
 
 Each observation receives one status:
 
-- `matched`: exactly one directional flow has the expected handshake or refusal classification.
+- `matched`: one observation and one flow share an identity and agree on classification.
 - `missing`: no directional flow has that identity; the cause is not inferred.
-- `mismatched`: one flow exists but its classification conflicts with the socket outcome.
+- `mismatched`: a unique observation and flow disagree on classification.
 - `ambiguous`: multiple candidate flows exist or one flow would be consumed twice.
 
-`ambiguity_reason` separates those two failure modes: `multiple_candidate_flows` means the
-directional identity selects more than one flow, while `flow_already_consumed` means another socket
-observation already claimed the only candidate. The field is null for non-ambiguous results. It
-describes why correlation could not choose uniquely; it does not select a preferred candidate.
+When several flows share an identity, `ambiguity_reason` is `multiple_candidate_flows`.
+With just one flow and several socket observations, every competing observation is `ambiguous`.
+The reason `multiple_socket_observations` replaces `flow_already_consumed`. Report order cannot
+establish which attempt produced the packets. The flow and its ACK evidence remain in
+`unused_packet_flows`. With no candidate, each observation remains `missing`.
 
 For a unique candidate, `packet_event_line_numbers` identifies the exact records in the sanitized
 `tcpdump` text that produced its classification. This reference is present for both `matched` and

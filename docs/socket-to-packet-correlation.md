@@ -129,11 +129,11 @@ means the capture does not contain enough evidence; it does not establish timeou
 or packet loss. Mismatched means one candidate conflicts with the application outcome. Ambiguous
 means the evidence cannot identify one unique candidate.
 
-For `ambiguous` results, `ambiguity_reason` distinguishes `multiple_candidate_flows` from
-`flow_already_consumed`. The first indicates that one directional identity has several packet-flow
-candidates. The second indicates that another application observation already consumed the only
-candidate. All non-ambiguous results use a null reason. This diagnosis does not rank or select among
-candidate flows.
+When several flows share an identity, `ambiguity_reason` is `multiple_candidate_flows`.
+With just one flow and several socket observations, every competing observation is `ambiguous`.
+The reason `multiple_socket_observations` replaces `flow_already_consumed`. Report order cannot
+establish which attempt produced the packets. The flow and its ACK evidence remain in
+`unused_packet_flows`. With no candidate, each observation remains `missing`.
 
 When one candidate is unique, `packet_event_line_numbers` points back to the exact sanitized
 `tcpdump` records used for its packet classification. A `mismatched` result keeps those references so
