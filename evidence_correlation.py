@@ -57,6 +57,16 @@ def validate_errno_evidence(number, name, label):
         raise ValueError(f"{label} has inconsistent ECONNREFUSED metadata")
 
 
+def _validate_connect_error(number, name, label):
+    if number is None and name == "UNKNOWN":
+        return
+    if type(number) is not int or number <= 0:
+        raise ValueError(f"{label} requires a positive errno number")
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"{label} requires an errno name")
+    validate_errno_evidence(number, name, label)
+
+
 def _reject_duplicate_keys(pairs):
     result = {}
     for key, value in pairs:
@@ -290,11 +300,7 @@ def validate_response_observation(observation, destination_port):
         if (observation["response_outcome"] == "received") != (response_bytes > 0):
             raise ValueError("response byte count does not match response outcome")
     elif observation["connect_outcome"] == "error":
-        if type(observation["connect_errno_number"]) is not int or observation["connect_errno_number"] <= 0:
-            raise ValueError("response connection error requires a positive errno number")
-        if not isinstance(observation["connect_errno_name"], str) or not observation["connect_errno_name"]:
-            raise ValueError("response connection error requires an errno name")
-        validate_errno_evidence(
+        _validate_connect_error(
             observation["connect_errno_number"],
             observation["connect_errno_name"],
             "response connection error",
@@ -325,11 +331,7 @@ def validate_observation(observation, phase, destination_port):
         if observation["errno_number"] is not None or observation["errno_name"] is not None:
             raise ValueError("connected observation cannot contain errno")
     elif observation["outcome"] == "error":
-        if type(observation["errno_number"]) is not int or observation["errno_number"] <= 0:
-            raise ValueError("error observation requires a positive errno number")
-        if not isinstance(observation["errno_name"], str) or not observation["errno_name"]:
-            raise ValueError("error observation requires an errno name")
-        validate_errno_evidence(
+        _validate_connect_error(
             observation["errno_number"],
             observation["errno_name"],
             "socket error observation",

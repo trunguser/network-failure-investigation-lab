@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from evidence_correlation import (
     correlate,
@@ -15,6 +16,8 @@ from tcp_lab import (
     MAX_ATTEMPTS,
     MAX_RESPONSE_EXPERIMENT_SECONDS,
     MAX_TIMEOUT_SECONDS,
+    probe,
+    probe_response,
     summarize,
 )
 
@@ -185,6 +188,29 @@ class EvidenceCorrelationTests(unittest.TestCase):
             "response_error_count": 0,
             "observations": [observation or response_observation(1, 51000)],
         }
+
+    def test_connect_error_without_errno_round_trips(self):
+        client = mock.MagicMock()
+        client.connect.side_effect = TimeoutError("timed out")
+        with mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)):
+            self.report["observations"]["listening"][0] = probe(45000, 1, "listening", 1)
+            response = self.response_report(probe_response(45000, 0.1, 1))
+        client.recv.assert_not_called()
+        self.refresh_summaries()
+        response.update(connect_success_count=0, response_timeout_count=0)
+        for report in (self.report, response):
+            with self.subTest(experiment=report["experiment"]):
+                imported = load_socket_report(json.dumps(report))
+                item = correlate(imported, self.flows)["correlations"][0]
+                self.assertEqual(item["application_outcome"], "error")
+                self.assertEqual(item["errno_name"], "UNKNOWN")
+                self.assertIsNone(item["expected_packet_classification"])
+                self.assertFalse(item["matched"])
+
+    def test_connect_error_without_errno_rejects_named_cause(self):
+        self.report["observations"]["closed"][0]["errno_number"] = None
+        with self.assertRaisesRegex(ValueError, "positive errno"):
+            validate_socket_report(self.report)
 
     def test_response_timeout_matches_completed_tcp_handshake(self):
         result = correlate(
