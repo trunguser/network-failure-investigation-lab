@@ -212,6 +212,16 @@ def run(attempts, timeout, port=0):
     }
 
 
+def _timing_median(values):
+    median = statistics.median(values)
+    if math.isfinite(median):
+        return round(median, 3)
+    # Two finite, nonnegative middle samples can overflow during addition.
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    return round(ordered[mid - 1] / 2 + ordered[mid] / 2, 3)
+
+
 def summarize(records):
     def timing(outcome):
         values = [item["elapsed_ms"] for item in records if item["outcome"] == outcome]
@@ -219,7 +229,7 @@ def summarize(records):
             return {"sample_count": 0, "median_ms": None, "minimum_ms": None, "maximum_ms": None}
         return {
             "sample_count": len(values),
-            "median_ms": round(statistics.median(values), 3),
+            "median_ms": _timing_median(values),
             "minimum_ms": min(values),
             "maximum_ms": max(values),
         }
