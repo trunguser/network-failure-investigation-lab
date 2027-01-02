@@ -444,6 +444,27 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 [flow(51000, 45000, "handshake")],
             )
 
+    def test_report_only_cli(self):
+        for report, count in ((self.report, 2), (self.response_report(), 1), ({}, None)):
+            with tempfile.NamedTemporaryFile("w") as source:
+                json.dump(report, source)
+                source.flush()
+                result = subprocess.run(
+                    [sys.executable, "validate_report.py", source.name],
+                    capture_output=True, text=True,
+                )
+            if count is None:
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("invalid socket report", result.stderr)
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {
+                    "experiment": report["experiment"],
+                    "observation_count": count,
+                    "scope": "socket_report_only",
+                })
+
     def test_response_report_rejects_self_directional_identity(self):
         report = self.response_report(response_observation(1, 45000))
 
