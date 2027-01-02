@@ -49,6 +49,13 @@ def parse_timestamp(value, line_number):
         raise ValueError(f"invalid tcpdump timestamp at line {line_number}") from error
 
 
+def _packet_integer(token, digits, label, line_number):
+    significant = token.lstrip("0") or "0"
+    if not token.isascii() or len(significant) > digits:
+        raise ValueError(f"invalid TCP {label} at line {line_number}")
+    return int(significant)
+
+
 def parse_tcp_number(pattern, marker_pattern, suffix, field, line_number):
     markers = list(marker_pattern.finditer(suffix))
     if not markers:
@@ -58,7 +65,7 @@ def parse_tcp_number(pattern, marker_pattern, suffix, field, line_number):
     matches = list(pattern.finditer(suffix))
     if len(matches) != 1:
         raise ValueError(f"invalid TCP {field} at line {line_number}")
-    value = int(matches[0].group("value"))
+    value = _packet_integer(matches[0].group("value"), 10, field, line_number)
     if not 0 <= value < TCP_SEQUENCE_MODULUS:
         raise ValueError(f"invalid TCP {field} at line {line_number}")
     return value
@@ -87,8 +94,8 @@ def parse_tcpdump(text, *, records_only=False):
             raise ValueError(f"non-monotonic tcpdump timestamp at line {line_number}")
         timestamp_kind = current_kind
         previous_timestamp = current_timestamp
-        source_port = int(match.group("src_port"))
-        destination_port = int(match.group("dst_port"))
+        source_port = _packet_integer(match.group("src_port"), 5, "endpoint", line_number)
+        destination_port = _packet_integer(match.group("dst_port"), 5, "endpoint", line_number)
         if not 1 <= source_port <= 65535 or not 1 <= destination_port <= 65535:
             raise ValueError(f"invalid TCP endpoint at line {line_number}")
         if source_port == destination_port:
