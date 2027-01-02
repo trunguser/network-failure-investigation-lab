@@ -56,6 +56,11 @@ the completed connection observation. It does not simulate packet loss or identi
 failed to respond. Because attempts run sequentially, their count
 multiplied by the timeout may not exceed 10 seconds; invalid combinations fail before socket setup.
 
+The listener checks accepted peer addresses and ports against successful connects.
+A failed connect needs no matching accept. The CLI prints the failed observation
+with no read duration and exits nonzero. If a successful connect has no matching
+peer, the experiment rejects the run before issuing a report.
+
 If connection setup exhausts the shared deadline before a response read begins, the observation
 keeps `connect_outcome: "connected"` but records `response_outcome: "not_attempted"` and a null
 `response_elapsed_ms`. It is excluded from `response_timeout_count`; the CLI reports that the
