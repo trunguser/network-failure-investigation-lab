@@ -384,12 +384,21 @@ def non_negative(value):
     return parsed
 
 
+def _validate_expectations(handshakes, refusals):
+    if (handshakes is None) != (refusals is None):
+        raise ValueError("handshake and refusal expectations must be supplied together")
+    for count in (handshakes, refusals):
+        if count is not None and (type(count) is not int or count < 0):
+            raise ValueError("expected counts must be non-negative integers")
+
+
 def evaluate_policy(
     summary,
     expected_handshakes=None,
     expected_refusals=None,
     require_ack_validation=False,
 ):
+    _validate_expectations(expected_handshakes, expected_refusals)
     expected = {
         "handshake": expected_handshakes,
         "refusal": expected_refusals,
@@ -437,9 +446,8 @@ def main(argv=None):
     parser.add_argument("--expect-refusals", type=non_negative)
     parser.add_argument("--require-ack-validation", action="store_true")
     args = parser.parse_args(argv)
-    if (args.expect_handshakes is None) != (args.expect_refusals is None):
-        parser.error("handshake and refusal expectations must be supplied together")
     try:
+        _validate_expectations(args.expect_handshakes, args.expect_refusals)
         events = parse_tcpdump(read_evidence_text(args.path, "packet evidence"))
     except ValueError as error:
         parser.error(str(error))
