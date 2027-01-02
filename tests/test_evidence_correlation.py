@@ -586,6 +586,22 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "listening summary does not match"):
             correlate(self.report, self.flows)
 
+    def test_rejects_non_integer_connect_summary_counts(self):
+        for value in (True, 1.0):
+            for path in (
+                ("listening", "success_count"),
+                ("closed", "errno_distribution", "ECONNREFUSED"),
+                ("listening", "timing_by_outcome", "connected", "sample_count"),
+            ):
+                with self.subTest(path=path, value=value):
+                    report = deepcopy(self.report)
+                    summary = report
+                    for key in path[:-1]:
+                        summary = summary[key]
+                    summary[path[-1]] = value
+                    with self.assertRaisesRegex(ValueError, "summary does not match"):
+                        correlate(report, self.flows)
+
     def test_rejects_summary_errno_contradicting_observations(self):
         self.report["closed"]["errno_distribution"] = {}
         with self.assertRaisesRegex(ValueError, "closed summary does not match"):
