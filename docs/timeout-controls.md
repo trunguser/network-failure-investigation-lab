@@ -48,3 +48,18 @@ later FIN, payload or application deadline. A passing policy accounts for
 the supplied flows and validates the opening ACKs. It cannot establish
 capture completeness, a read timeout, packet loss or server failure.
 These are synthetic alternatives, not three measurements of one socket.
+
+## Check that the timeout scenario occurred
+
+From the repository root, run
+
+~~~sh
+python3 evidence_correlation.py tests/fixtures/read-timeout.json tests/fixtures/listening.txt --require-read-timeout --require-ack-validation
+~~~
+
+The first option requires at least one socket-reported read timeout across
+the supplied reports. EOF, a skipped read, a read error or a connect-only
+report cannot satisfy it alone. A missing timeout adds the policy failure
+code read_timeout_not_observed and causes a nonzero exit. Packet closure
+and ACK checks remain independent. A passing check cannot explain why the
+read timed out.
