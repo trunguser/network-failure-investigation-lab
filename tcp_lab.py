@@ -138,7 +138,8 @@ def run_response_timeout(attempts, timeout, port=0):
     if attempts * timeout > MAX_RESPONSE_EXPERIMENT_SECONDS:
         raise ValueError("invalid experiment parameters")
     stop_server = threading.Event()
-    accepted_all = threading.Event()
+    acceptance = threading.Condition()
+    accepted_peers = []
     server_errors = []
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
@@ -152,12 +153,13 @@ def run_response_timeout(attempts, timeout, port=0):
             try:
                 while len(connections) < attempts and not stop_server.is_set():
                     try:
-                        connection, _ = listener.accept()
+                        connection, peer = listener.accept()
                     except TimeoutError:
                         continue
                     connections.append(connection)
-                    if len(connections) == attempts:
-                        accepted_all.set()
+                    with acceptance:
+                        accepted_peers.append(peer)
+                        acceptance.notify()
                 stop_server.wait()
             except OSError as error:
                 if not stop_server.is_set():
@@ -172,15 +174,22 @@ def run_response_timeout(attempts, timeout, port=0):
             observations = [
                 probe_response(selected_port, timeout, index) for index in range(1, attempts + 1)
             ]
-            accepted_all.wait(timeout=1.0)
+            expected_peers = [
+                (HOST, item["source_port"]) for item in observations
+                if item["connect_outcome"] == "connected"
+            ]
+            with acceptance:
+                acceptance.wait_for(
+                    lambda: len(accepted_peers) >= len(expected_peers), timeout=1.0
+                )
         finally:
             stop_server.set()
             server.join(timeout=1.0)
 
     if server.is_alive() or server_errors:
         raise RuntimeError("loopback response server did not stop cleanly")
-    if not accepted_all.is_set():
-        raise RuntimeError("loopback response connections were not accepted")
+    if sorted(accepted_peers) != sorted(expected_peers):
+        raise RuntimeError("loopback response connections were not accepted as reported")
     return {
         "target": HOST,
         "port": selected_port,

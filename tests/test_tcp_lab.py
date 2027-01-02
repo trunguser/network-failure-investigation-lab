@@ -127,21 +127,69 @@ class LoopbackExperimentTests(unittest.TestCase):
 
         socket_factory.assert_not_called()
 
-    def test_response_experiment_accepts_exact_total_wait_limit(self):
-        observation = {"connect_outcome": "connected", "response_outcome": "timeout"}
+    def test_failed_connect_is_reported_without_a_peer(self):
+        client = mock.MagicMock()
+        client.connect.side_effect = TimeoutError("connect timed out")
+        output = io.StringIO()
+        with (
+            mock.patch("tcp_lab.open_probe_socket", return_value=(client, 51000)),
+            mock.patch("sys.argv", ["tcp_lab.py", "--experiment", "response-timeout", "--attempts", "1"]),
+            redirect_stdout(output),
+            self.assertRaisesRegex(SystemExit, "Connect phase differed"),
+        ):
+            tcp_lab.main()
 
-        def connect_without_waiting(port, _timeout, _index):
-            with tcp_lab.socket.create_connection((tcp_lab.HOST, port)):
-                pass
-            return observation
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["connect_success_count"], 0)
+        self.assertEqual(report["response_timeout_count"], 0)
+        item, = report["observations"]
+        self.assertEqual(item["connect_outcome"], "error")
+        self.assertEqual(item["response_outcome"], "not_attempted")
+        self.assertIsNone(item["response_elapsed_ms"])
+        client.recv.assert_not_called()
+
+    def test_only_successful_connect_requires_acceptance_in_mixed_run(self):
+        def probe(port, timeout, index):
+            if index == 1:
+                return {"connect_outcome": "error", "response_outcome": "not_attempted"}
+            with tcp_lab.socket.create_connection((tcp_lab.HOST, port), timeout) as client:
+                return {"connect_outcome": "connected", "source_port": client.getsockname()[1]}
+
+        with mock.patch("tcp_lab.probe_response", side_effect=probe):
+            report = tcp_lab.run_response_timeout(2, 1.0)
+
+        self.assertEqual(
+            [item["connect_outcome"] for item in report["observations"]],
+            ["error", "connected"],
+        )
+
+    def test_unrelated_peer_cannot_stand_in_for_successful_connect(self):
+        def wrong_peer(port, timeout, _index):
+            with tcp_lab.socket.create_connection((tcp_lab.HOST, port), timeout) as client:
+                other_port = client.getsockname()[1] % 65535 + 1
+                return {"connect_outcome": "connected", "source_port": other_port}
+
+        with mock.patch("tcp_lab.probe_response", side_effect=wrong_peer):
+            with self.assertRaisesRegex(RuntimeError, "not accepted"):
+                tcp_lab.run_response_timeout(1, 1.0)
+
+    def test_response_experiment_accepts_exact_total_wait_limit(self):
+        observations = []
+
+        def connect_without_waiting(port, timeout, _index):
+            with tcp_lab.socket.create_connection((tcp_lab.HOST, port), timeout) as client:
+                item = {"connect_outcome": "connected", "source_port": client.getsockname()[1]}
+                observations.append(item)
+                return item
 
         with mock.patch("tcp_lab.probe_response", side_effect=connect_without_waiting):
             result = tcp_lab.run_response_timeout(attempts=2, timeout=5.0)
 
-        self.assertEqual(result["observations"], [observation, observation])
+        self.assertEqual(len(observations), 2)
+        self.assertEqual(result["observations"], observations)
 
     def test_response_experiment_rejects_unaccepted_connections(self):
-        observation = {"connect_outcome": "connected", "response_outcome": "timeout"}
+        observation = {"connect_outcome": "connected", "source_port": 51000, "response_outcome": "timeout"}
         with mock.patch("tcp_lab.probe_response", return_value=observation):
             with self.assertRaisesRegex(RuntimeError, "not accepted"):
                 tcp_lab.run_response_timeout(attempts=1, timeout=0.05)
