@@ -433,6 +433,7 @@ def correlate_reports(reports, flows):
         raise ValueError("at least one socket report is required")
     observations = []
     response_rows = []
+    rows_by_report = []
     for index, report in enumerate(reports, start=1):
         try:
             rows = validate_socket_report(report)
@@ -440,6 +441,7 @@ def correlate_reports(reports, flows):
             if len(reports) == 1:
                 raise
             raise ValueError(f"report {index}: {error}") from error
+        rows_by_report.append(rows)
         port = report["parameters"]["port"]
         observations.extend((index, port, phase, item) for phase, item in rows)
         if report["experiment"] == "tcp-loopback-application-response-timeout":
@@ -573,6 +575,23 @@ def correlate_reports(reports, flows):
         "evidence_complete": evidence_complete,
         "correlations": results,
     }
+    if len(reports) > 1:
+        breakdown = []
+        offset = 0
+        for index, rows in enumerate(rows_by_report, start=1):
+            # Results follow validated input order. Count after shared attribution.
+            counts = Counter(row["status"] for row in results[offset:offset + len(rows)])
+            offset += len(rows)
+            item = {
+                "report_index": index,
+                "experiment": reports[index - 1]["experiment"],
+                "observation_count": len(rows),
+                "status_counts": {key: counts[key] for key in status_counts},
+            }
+            if rows[0][0] == "application_response":
+                item["read_summary"] = _read_summary(rows)
+            breakdown.append(item)
+        summary["report_summaries"] = breakdown
     if response_rows:
         summary["read_summary"] = _read_summary(response_rows)
     return summary
