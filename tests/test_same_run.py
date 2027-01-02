@@ -1,6 +1,8 @@
 """Offline replay of the sanitized January macOS run."""
 
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 from evidence_correlation import correlate, evaluate_policy, load_socket_report
@@ -8,6 +10,22 @@ from packet_evidence import classify_flows, parse_tcpdump
 
 
 EVIDENCE = Path(__file__).resolve().parents[1] / "docs" / "evidence" / "macos-2027-01-02"
+
+
+class TimeoutControlTests(unittest.TestCase):
+    def test_documented_offline_comparison(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / "docs/timeout-controls.md").read_text(encoding="utf-8")
+        example = guide.split("python3 - <<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        expected = guide.split("```text\n", 1)[1].split("```", 1)[0]
+        replay = subprocess.run(
+            [sys.executable, "-c", example], cwd=root,
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(replay.stdout, expected)
+        self.assertEqual(replay.stdout.splitlines(), [
+            "timeout validated True", "closed validated True", "not_attempted validated True",
+        ])
 
 
 class SameRunTests(unittest.TestCase):
