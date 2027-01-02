@@ -102,6 +102,16 @@ def _validate_json_nesting(text, maximum_depth=64):
             depth -= 1
 
 
+def _parse_measurement(token):
+    value = float(token)
+    mantissa = token.lower().split("e", 1)[0]
+    if not math.isfinite(value) or (
+        value == 0 and any(digit in "123456789" for digit in mantissa)
+    ):
+        raise ValueError("socket report contains an out-of-range decimal")
+    return value
+
+
 def load_socket_report(text):
     _validate_json_nesting(text)
     try:
@@ -109,6 +119,7 @@ def load_socket_report(text):
             text,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonstandard_constant,
+            parse_float=_parse_measurement,
         )
     except json.JSONDecodeError as error:
         raise ValueError("socket report is not valid strict JSON") from error

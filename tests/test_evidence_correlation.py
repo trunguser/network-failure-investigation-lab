@@ -805,6 +805,12 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertNotEqual(strict.returncode, 0)
         self.assertIn("2 unavailable", strict.stderr)
 
+    def test_decimal_range_at_import(self):
+        for token in ("1e400", "-1E400", "1.0e-5000", "-1e-5000"):
+            with self.subTest(token=token), self.assertRaisesRegex(ValueError, "out-of-range"):
+                load_socket_report('{"elapsed_ms":' + token + '}')
+        self.assertEqual(load_socket_report('[0e9999, -0.00E-5000, 2.5e-3]'), [0, 0, 0.0025])
+
     def test_cli_strict_ack_validation_accepts_validated_metadata(self):
         packet_text = "\n".join((
             "12:00:00.000001 IP 127.0.0.1.51000 > "
