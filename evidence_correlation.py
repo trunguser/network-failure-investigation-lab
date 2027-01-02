@@ -113,6 +113,20 @@ def validate_socket_report(report):
     return validate_connect_report(report)
 
 
+def _connect_summary_matches(summary, observations):
+    if summary != summarize(observations):
+        return False
+    # Python equality alone accepts True and 1.0 as the integer count 1.
+    counts = [
+        summary["sample_count"],
+        summary["success_count"],
+        summary["error_count"],
+        *summary["errno_distribution"].values(),
+        *(item["sample_count"] for item in summary["timing_by_outcome"].values()),
+    ]
+    return all(type(count) is int for count in counts)
+
+
 def validate_connect_report(report):
     if not isinstance(report, dict) or set(report) != REPORT_KEYS:
         raise ValueError("socket report has an unsupported top-level schema")
@@ -145,7 +159,7 @@ def validate_connect_report(report):
             raise ValueError(f"socket report {phase} attempt indexes are not sequential")
         for observation in observations:
             validate_observation(observation, phase, parameters["port"])
-        if report[phase] != summarize(observations):
+        if not _connect_summary_matches(report[phase], observations):
             raise ValueError(f"socket report {phase} summary does not match observations")
     return [
         (phase, observation)
