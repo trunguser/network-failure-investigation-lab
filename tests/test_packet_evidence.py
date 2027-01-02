@@ -121,6 +121,22 @@ class PacketEvidenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     parse_tcpdump(raw)
 
+    def test_misplaced_tcp_numbers_cannot_hide_behind_other_fields(self):
+        raw = (FIXTURES / "closed.txt").read_text()
+        for original, replacement in (
+            ("Flags [S]", "seq 999, Flags [S]"),
+            ("Flags [R.]", "ack 999, Flags [R.]"),
+            ("seq 100", "win 4096 seq 999, seq 100"),
+            ("ack 101", "win 4096 ack 999, ack 101"),
+            ("ack 101", "win 4096 ack 999"),
+        ):
+            with self.subTest(replacement=replacement):
+                with self.assertRaisesRegex(ValueError, "TCP .* at line"):
+                    parse_tcpdump(raw.replace(original, replacement))
+
+        valid = raw.replace("ack 101", "ack 101, win 4096, options [sackOK], length 0")
+        self.assertEqual(classify_flows(parse_tcpdump(valid))[0]["reset_ack_validation"], "validated")
+
     def test_parser_rejects_acknowledgement_without_ack_flag(self):
         for flags in ("S", "F", "R"):
             with self.subTest(flags=flags):

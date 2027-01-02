@@ -17,8 +17,8 @@ PACKET_RE = re.compile(
 
 SEQUENCE_RE = re.compile(r"(?:^|,\s*)seq (?P<value>\d+)(?=,|$)")
 ACKNOWLEDGEMENT_RE = re.compile(r"(?:^|,\s*)ack (?P<value>\d+)(?=,|$)")
-SEQUENCE_MARKER_RE = re.compile(r"(?:^|,\s*)seq\b")
-ACKNOWLEDGEMENT_MARKER_RE = re.compile(r"(?:^|,\s*)ack\b")
+SEQUENCE_MARKER_RE = re.compile(r"\bseq\b")
+ACKNOWLEDGEMENT_MARKER_RE = re.compile(r"\back\b")
 TCP_SEQUENCE_MODULUS = 2 ** 32
 
 SUPPORTED_FLAGS = {
@@ -78,6 +78,9 @@ def parse_tcpdump(text):
             raise ValueError(f"duplicate TCP packet framing at line {line_number}")
         if line.count("Flags [") != 1:
             raise ValueError(f"duplicate TCP flags field at line {line_number}")
+        prefix = line[:match.start("flags")]
+        if SEQUENCE_MARKER_RE.search(prefix) or ACKNOWLEDGEMENT_MARKER_RE.search(prefix):
+            raise ValueError(f"misplaced TCP number before flags at line {line_number}")
         current_kind, current_timestamp = parse_timestamp(match.group("timestamp"), line_number)
         if timestamp_kind is not None and current_kind != timestamp_kind:
             raise ValueError(f"inconsistent tcpdump timestamp format at line {line_number}")
