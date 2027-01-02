@@ -313,6 +313,9 @@ def classify_flows(events):
                 close_candidate(flow_key)
                 continue
             if event["event"] == "FIN" and event["sequence_number"] is not None:
+                # An ACK for an earlier FIN cannot cover a different sequence.
+                if fin_sequences[flow_key].get(event["source"]) != event["sequence_number"]:
+                    acknowledged_fins[flow_key].discard(event["source"])
                 fin_sequences[flow_key][event["source"]] = event["sequence_number"]
             if (
                 event["flags"] in {".", "F."}
