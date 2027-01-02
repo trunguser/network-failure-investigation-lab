@@ -405,6 +405,8 @@ def correlate(report, flows):
             "destination_ip": "127.0.0.1",
             "destination_port": destination_port,
             "application_outcome": application_outcome,
+            "socket_elapsed_ms": observation["elapsed_ms"],
+            "errno_number": observation.get("errno_number", observation.get("connect_errno_number")),
             "errno_name": errno_name,
             "expected_packet_classification": expected,
             "observed_packet_classification": observed,
@@ -416,6 +418,8 @@ def correlate(report, flows):
             "matched": status == "matched",
         }
         if phase == "application_response":
+            result["connect_elapsed_ms"] = observation["connect_elapsed_ms"]
+            result["application_response_bytes"] = observation["response_bytes"]
             result["application_response_outcome"] = observation["response_outcome"]
             result["application_response_errno_number"] = observation["response_errno_number"]
             result["application_response_errno_name"] = observation["response_errno_name"]
