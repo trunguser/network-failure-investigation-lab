@@ -12,7 +12,8 @@ EVIDENCE = Path(__file__).resolve().parents[1] / "docs" / "evidence" / "macos-20
 
 class SameRunTests(unittest.TestCase):
     def setUp(self):
-        self.events = parse_tcpdump((EVIDENCE / "headers.txt").read_text(encoding="utf-8"))
+        self.headers = (EVIDENCE / "headers.txt").read_text(encoding="utf-8")
+        self.events = parse_tcpdump(self.headers)
         self.connect = load_socket_report((EVIDENCE / "connect.json").read_text(encoding="utf-8"))
         self.response = load_socket_report((EVIDENCE / "response.json").read_text(encoding="utf-8"))
 
@@ -39,6 +40,17 @@ class SameRunTests(unittest.TestCase):
                 self.assertEqual(row["packet_event_line_numbers"], list(range(*spans[row["phase"]])))
         self.assertEqual(len(self.events), 18)
         self.assertEqual(self.response["observations"][0]["response_outcome"], "timeout")
+
+    def test_silent_peer_trace_reports_zero_payload_on_every_packet(self):
+        # Strict ACK checks do not establish the case study's payload claim.
+        lines = self.headers.splitlines()
+        for number in range(11, 19):
+            with self.subTest(line=number):
+                fields = lines[number - 1].split(",")
+                lengths = [
+                    field.split() for field in fields if field.lstrip().lower().startswith("length")
+                ]
+                self.assertEqual(lengths, [["length", "0"]])
 
     def test_connect_report_alone_leaves_silent_peer_unused(self):
         result = correlate(self.connect, classify_flows(self.events))
