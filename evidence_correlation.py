@@ -1,6 +1,7 @@
 """Correlate structured socket observations with parsed loopback TCP flows."""
 
 import argparse
+from fractions import Fraction
 from collections import Counter
 import json
 import math
@@ -294,7 +295,10 @@ def validate_response_observation(observation, destination_port):
         raise ValueError("response observation has invalid timing")
     if (
         response_elapsed is not None
-        and connect_elapsed + response_elapsed > elapsed + 0.001000001
+        # Compare the displayed decimal values in milliseconds. Binary addition
+        # can erase a short read or perturb a one-microsecond rounding gap.
+        and Fraction(str(connect_elapsed)) + Fraction(str(response_elapsed))
+        > Fraction(str(elapsed)) + Fraction(1, 1000)
     ):
         raise ValueError("response observation stage durations exceed total elapsed time")
     response_bytes = observation["response_bytes"]
