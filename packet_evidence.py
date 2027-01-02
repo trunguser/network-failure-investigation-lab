@@ -384,10 +384,16 @@ def summarize_flows(flows):
 
 
 def non_negative(value):
-    parsed = int(value)
-    if parsed < 0:
-        raise argparse.ArgumentTypeError("expected count must be non-negative")
-    return parsed
+    if not value.isascii() or not value.isdecimal():
+        raise argparse.ArgumentTypeError("expected count must be non-negative decimal digits")
+    return int(value)
+
+
+class _SingleCount(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            raise argparse.ArgumentError(self, "supply each expected count only once")
+        setattr(namespace, self.dest, values)
 
 
 def _validate_expectations(handshakes, refusals):
@@ -448,8 +454,8 @@ def evaluate_policy(
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Parse sanitized loopback tcpdump text")
     parser.add_argument("path", help="path to sanitized tcpdump text")
-    parser.add_argument("--expect-handshakes", type=non_negative)
-    parser.add_argument("--expect-refusals", type=non_negative)
+    parser.add_argument("--expect-handshakes", type=non_negative, action=_SingleCount)
+    parser.add_argument("--expect-refusals", type=non_negative, action=_SingleCount)
     parser.add_argument("--require-ack-validation", action="store_true")
     parser.add_argument(
         "--records-only", action="store_true",
