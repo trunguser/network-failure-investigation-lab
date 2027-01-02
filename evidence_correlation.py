@@ -152,6 +152,27 @@ def _connect_summary_matches(summary, observations):
     return all(type(count) is int for count in counts)
 
 
+def _summary_difference(actual, expected, path="summary"):
+    """Locate one mismatch without printing imported keys or values."""
+    if not isinstance(expected, dict) or not isinstance(actual, dict):
+        return path
+    for key, value in expected.items():
+        field = f"{path}.{key}"
+        if key not in actual:
+            return field
+        item = actual[key]
+        if key == "errno_distribution":
+            if item != value or any(type(count) is not int for count in item.values()):
+                return field
+        elif isinstance(value, dict):
+            difference = _summary_difference(item, value, field)
+            if difference:
+                return difference
+        elif item != value or (key.endswith("_count") and type(item) is not int):
+            return field
+    return path if actual.keys() != expected.keys() else None
+
+
 def validate_connect_report(report):
     if not isinstance(report, dict) or set(report) != REPORT_KEYS:
         raise ValueError("socket report has an unsupported top-level schema")
@@ -188,7 +209,10 @@ def validate_connect_report(report):
             if observation["attempt_index"] != position:
                 raise ValueError(f"socket report {phase} attempt indexes are not sequential at position {position}")
         if not _connect_summary_matches(report[phase], observations):
-            raise ValueError(f"socket report {phase} summary does not match observations")
+            field = _summary_difference(report[phase], summarize(observations)) or "summary"
+            raise ValueError(
+                f"socket report {phase} summary does not match observations at {field}"
+            )
     return [
         (phase, observation)
         for phase in ("listening", "closed")
