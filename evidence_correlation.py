@@ -124,6 +124,16 @@ def validate_socket_report(report):
     return validate_connect_report(report)
 
 
+def _finite_number(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # A valid JSON integer may exceed the range used for timing arithmetic.
+        return False
+
+
 def _connect_summary_matches(summary, observations):
     if summary != summarize(observations):
         return False
@@ -155,8 +165,7 @@ def validate_connect_report(report):
         raise ValueError("socket report attempt count is outside experiment bounds")
     timeout = parameters["timeout_seconds"]
     if (
-        type(timeout) not in (int, float)
-        or not math.isfinite(timeout)
+        not _finite_number(timeout)
         or not 0 < timeout <= MAX_TIMEOUT_SECONDS
     ):
         raise ValueError("socket report timeout is outside experiment bounds")
@@ -194,8 +203,7 @@ def validate_response_report(report):
         raise ValueError("response report attempt count is outside experiment bounds")
     timeout = parameters["timeout_seconds"]
     if (
-        type(timeout) not in (int, float)
-        or not math.isfinite(timeout)
+        not _finite_number(timeout)
         or not 0 < timeout <= MAX_TIMEOUT_SECONDS
     ):
         raise ValueError("response report timeout is outside experiment bounds")
@@ -249,15 +257,13 @@ def validate_response_observation(observation, destination_port):
     response_elapsed = observation["response_elapsed_ms"]
     elapsed = observation["elapsed_ms"]
     if (
-        type(connect_elapsed) not in (int, float)
-        or not math.isfinite(connect_elapsed)
+        not _finite_number(connect_elapsed)
         or connect_elapsed < 0
         or (
             observation["connect_outcome"] == "connected"
             and observation["response_outcome"] != "not_attempted"
             and (
-                type(response_elapsed) not in (int, float)
-                or not math.isfinite(response_elapsed)
+                not _finite_number(response_elapsed)
                 or response_elapsed < 0
             )
         )
@@ -267,8 +273,7 @@ def validate_response_observation(observation, destination_port):
             and response_elapsed is not None
         )
         or (observation["connect_outcome"] == "error" and response_elapsed is not None)
-        or type(elapsed) not in (int, float)
-        or not math.isfinite(elapsed)
+        or not _finite_number(elapsed)
         or elapsed < connect_elapsed
     ):
         raise ValueError("response observation has invalid timing")
@@ -325,7 +330,7 @@ def validate_observation(observation, phase, destination_port):
     if observation["source_port"] == destination_port:
         raise ValueError("socket observation requires distinct directional endpoints")
     elapsed = observation["elapsed_ms"]
-    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0:
+    if not _finite_number(elapsed) or elapsed < 0:
         raise ValueError("socket observation has an invalid elapsed time")
     if observation["outcome"] == "connected":
         if observation["errno_number"] is not None or observation["errno_name"] is not None:
