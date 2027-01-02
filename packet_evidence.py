@@ -9,7 +9,7 @@ from evidence_io import read_evidence_text
 
 
 PACKET_RE = re.compile(
-    r"^(?P<timestamp>(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+IP\s+"
+    r"^(?P<timestamp>(?:\d{4}-\d{2}-\d{2}\s+)?\d{2}:\d{2}:\d{2}(?:\.[0-9]+)?)\s+IP\s+"
     r"(?P<src_ip>127\.0\.0\.1)\.(?P<src_port>\d+)\s+>\s+"
     r"(?P<dst_ip>127\.0\.0\.1)\.(?P<dst_port>\d+):.*?Flags \[(?P<flags>[^]]+)\]"
     r"(?P<suffix>(?:,.*)?)$"
@@ -37,10 +37,14 @@ def classify_flags(flags):
 
 
 def parse_timestamp(value, line_number):
+    # ISO parsing truncates to microseconds. Decimal digits compare in order
+    # once equal fractions have the same representation.
+    whole, _, fraction = value.partition(".")
+    fraction = fraction.rstrip("0")
     try:
-        if " " in value:
-            return "full-date", datetime.fromisoformat(value)
-        return "time-of-day", time.fromisoformat(value)
+        if " " in whole:
+            return "full-date", (datetime.fromisoformat(whole), fraction)
+        return "time-of-day", (time.fromisoformat(whole), fraction)
     except ValueError as error:
         raise ValueError(f"invalid tcpdump timestamp at line {line_number}") from error
 

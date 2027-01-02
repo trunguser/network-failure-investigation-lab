@@ -216,7 +216,8 @@ non-strict so a deliberately minimized capture can still support flags-and-direc
 reporting that stronger numerical validation is incomplete.
 
 Within one input, timestamps must use either the time-of-day form or the full-date form consistently
-and must be non-decreasing. Equal timestamps remain valid because capture resolution can be coarser
+and must be non-decreasing. Ordering uses all printed fractional digits and ignores trailing zeros.
+Equal timestamps remain valid because capture resolution can be coarser
 than packet arrival order. A backward timestamp fails closed instead of allowing pasted or reordered
 records to create a sequence whose textual order conflicts with its capture time. This check does
 not align packet time with the application's monotonic clock.

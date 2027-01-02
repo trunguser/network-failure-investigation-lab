@@ -180,6 +180,18 @@ class PacketEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-monotonic tcpdump timestamp at line 2"):
             parse_tcpdump(raw)
 
+    def test_submicrosecond_packet_order(self):
+        raw = (FIXTURES / "closed.txt").read_text()
+        for prefix in ("", "2026-12-07 "):
+            with self.subTest(prefix=prefix):
+                first, second = raw.splitlines()
+                first = prefix + first.replace(".000001 IP", ".000001001 IP")
+                second = prefix + second.replace(".000002 IP", ".000001 IP")
+                with self.assertRaisesRegex(ValueError, "non-monotonic tcpdump timestamp at line 2"):
+                    parse_tcpdump(first + "\n" + second)
+                equal = first.replace(".000001001 IP", ".000001000 IP")
+                self.assertEqual(len(parse_tcpdump(equal + "\n" + second)), 2)
+
     def test_equal_packet_timestamps_preserve_capture_order(self):
         raw = "\n".join((
             "12:00:00 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]",
