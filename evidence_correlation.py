@@ -126,7 +126,10 @@ def load_socket_report(text):
             parse_float=_parse_measurement,
         )
     except json.JSONDecodeError as error:
-        raise ValueError("socket report is not valid strict JSON") from error
+        raise ValueError(
+            f"socket report is not valid strict JSON at line {error.lineno}, "
+            f"column {error.colno}"
+        ) from error
     except RecursionError as error:
         raise ValueError("socket report exceeds the supported nesting depth") from error
 
