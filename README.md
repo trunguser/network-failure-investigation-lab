@@ -229,6 +229,12 @@ errno number emitted by the supported experiment environments. A contradictory n
 invalid report evidence and cannot be used to predict a packet-level refusal. Other errno values
 remain application-visible errors and are not translated into packet causes.
 
+For an attributed flow, `packet_event_timestamps` aligns one-to-one with
+`packet_event_line_numbers`. These strings preserve the original capture clock
+and fractional digits. A missing or ambiguous match has no attributed times.
+A synthetic event with no timestamp contributes null. Socket durations use a
+different clock and cannot be subtracted from these timestamps.
+
 The identity is source IP, source port, destination IP, destination port, plus the packet outcome
 expected from the application observation. Source port alone is insufficient because captures can
 contain an older flow, a reused tuple, or traffic to another destination. Phase remains an

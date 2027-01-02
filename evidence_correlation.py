@@ -469,6 +469,7 @@ def correlate_reports(reports, flows):
         expected = expected_classification(observation)
         observed = None
         packet_event_line_numbers = []
+        packet_event_timestamps = []
         packet_ack_validation_type = None
         packet_ack_validation = None
         ambiguity_reason = None
@@ -486,6 +487,7 @@ def correlate_reports(reports, flows):
             consumed.add(flow_index)
             packet_ack_validation_type, packet_ack_validation = flow_ack_validation(flow)
             packet_event_line_numbers = [event["line_number"] for event in flow["events"]]
+            packet_event_timestamps = [event.get("timestamp") for event in flow["events"]]
             status = "matched" if expected is not None and expected == observed else "mismatched"
         application_outcome = observation.get(
             "outcome", observation.get("connect_outcome")
@@ -507,6 +509,7 @@ def correlate_reports(reports, flows):
             "expected_packet_classification": expected,
             "observed_packet_classification": observed,
             "packet_event_line_numbers": packet_event_line_numbers,
+            "packet_event_timestamps": packet_event_timestamps,
             "packet_ack_validation_type": packet_ack_validation_type,
             "packet_ack_validation": packet_ack_validation,
             "status": status,
