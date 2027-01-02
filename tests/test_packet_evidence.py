@@ -378,6 +378,30 @@ class PacketEvidenceTests(unittest.TestCase):
             [1, 2, 3, 4],
         )
 
+    def test_syn_retransmission_grouping_scales_with_record_count(self):
+        # Count field reads so this regression does not depend on wall time.
+        class Event(dict):
+            reads = 0
+
+            def __getitem__(self, key):
+                if key == "event":
+                    Event.reads += 1
+                return super().__getitem__(key)
+
+        syn, reset = (FIXTURES / "closed.txt").read_text().splitlines()
+
+        def field_reads(count):
+            text = "\n".join([syn] * count + [reset])
+            Event.reads = 0
+            flows = classify_flows([Event(item) for item in parse_tcpdump(text)])
+            self.assertEqual(len(flows), 1)
+            self.assertEqual(flows[0]["classification"], "refusal")
+            self.assertEqual(len(flows[0]["events"]), count + 1)
+            return Event.reads
+
+        small = field_reads(128)
+        self.assertLess(field_reads(256), 3 * small)
+
     def test_identical_syn_retransmission_stays_in_one_refusal(self):
         raw = "\n".join((
             "12:00:00.000001 IP 127.0.0.1.51000 > "

@@ -276,7 +276,8 @@ def classify_flows(events):
             current = active.get(flow_key)
             if (
                 current is not None
-                and all(item["event"] == "SYN" for item in current["events"])
+                # A SYN after any other event always starts a new candidate.
+                and current["events"][-1]["event"] == "SYN"
                 and event["source"] == current["initiator"]
                 and event["destination"] == current["responder"]
                 and event["sequence_number"] is not None
