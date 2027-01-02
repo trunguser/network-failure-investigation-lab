@@ -1,6 +1,7 @@
 """Correlate structured socket observations with parsed loopback TCP flows."""
 
 import argparse
+from collections import Counter
 import json
 import math
 
@@ -351,6 +352,8 @@ def correlate(report, flows):
     observations = validate_socket_report(report)
     destination_port = report["parameters"]["port"]
     destination = f"127.0.0.1.{destination_port}"
+    # All observations share the loopback addresses and one destination port.
+    source_counts = Counter(item["source_port"] for _, item in observations)
     flows_by_identity = {}
     for flow_index, flow in enumerate(flows):
         initiator = flow.get("initiator")
@@ -371,25 +374,21 @@ def correlate(report, flows):
         packet_ack_validation_type = None
         packet_ack_validation = None
         ambiguity_reason = None
-        flow_index = None
         if not candidates:
             status = "missing"
         elif len(candidates) > 1:
             status = "ambiguous"
             ambiguity_reason = "multiple_candidate_flows"
+        elif source_counts[observation["source_port"]] > 1:
+            status = "ambiguous"
+            ambiguity_reason = "multiple_socket_observations"
         else:
             flow_index, flow = candidates[0]
             observed = flow["classification"]
-            if flow_index in consumed:
-                status = "ambiguous"
-                ambiguity_reason = "flow_already_consumed"
-            else:
-                consumed.add(flow_index)
-                packet_ack_validation_type, packet_ack_validation = flow_ack_validation(flow)
-                packet_event_line_numbers = [
-                    event["line_number"] for event in flow["events"]
-                ]
-                status = "matched" if expected is not None and expected == observed else "mismatched"
+            consumed.add(flow_index)
+            packet_ack_validation_type, packet_ack_validation = flow_ack_validation(flow)
+            packet_event_line_numbers = [event["line_number"] for event in flow["events"]]
+            status = "matched" if expected is not None and expected == observed else "mismatched"
         application_outcome = observation.get(
             "outcome", observation.get("connect_outcome")
         )

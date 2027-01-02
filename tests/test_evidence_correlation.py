@@ -489,6 +489,26 @@ class EvidenceCorrelationTests(unittest.TestCase):
             [8, 9, 10],
         )
 
+    def test_shared_flow_cannot_be_attributed_by_phase_order(self):
+        self.report["observations"]["closed"][0]["source_port"] = 51000
+        shared = flow(
+            51000, 45000, "handshake", line_numbers=(3, 4, 5), ack_validation="validated"
+        )
+        result = correlate(self.report, [shared])
+
+        self.assertEqual(result["status_counts"]["ambiguous"], 2)
+        for item in result["correlations"]:
+            self.assertEqual(item["ambiguity_reason"], "multiple_socket_observations")
+            self.assertIsNone(item["observed_packet_classification"])
+            self.assertEqual(item["packet_event_line_numbers"], [])
+            self.assertIsNone(item["packet_ack_validation"])
+        self.assertEqual(result["ack_validation_counts"]["unattributed"], 2)
+        self.assertEqual(result["unused_flow_count"], 1)
+        unused = result["unused_packet_flows"][0]
+        self.assertEqual(unused["packet_event_line_numbers"], [3, 4, 5])
+        self.assertEqual(unused["packet_ack_validation"], "validated")
+        self.assertFalse(result["evidence_complete"])
+
     def test_one_packet_flow_is_not_consumed_twice(self):
         self.report["observations"]["listening"].append(
             observation("listening", 2, 51000, "connected")
@@ -500,13 +520,11 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.refresh_summaries()
         result = correlate(self.report, self.flows)
         self.assertEqual(
-            [item["status"] for item in result["correlations"][:2]],
-            ["matched", "ambiguous"],
+            [item["status"] for item in result["correlations"]],
+            ["ambiguous", "ambiguous", "matched", "missing"],
         )
-        self.assertEqual(
-            result["correlations"][1]["ambiguity_reason"],
-            "flow_already_consumed",
-        )
+        self.assertEqual(result["matched_count"], 1)
+        self.assertEqual(result["unused_flow_count"], 1)
 
     def test_rejects_non_loopback_report(self):
         self.report["parameters"]["target"] = "192.0.2.1"
