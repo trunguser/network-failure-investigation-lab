@@ -392,13 +392,32 @@ def _read_summary(observations):
 
 
 def correlate(report, flows):
-    observations = validate_socket_report(report)
+    return correlate_reports([report], flows)
+
+
+def correlate_reports(reports, flows):
+    """Join all observations against one shared pool of directional flows."""
+    reports = tuple(reports)
+    if not reports:
+        raise ValueError("at least one socket report is required")
+    observations = []
+    response_rows = []
+    for index, report in enumerate(reports, start=1):
+        try:
+            rows = validate_socket_report(report)
+        except ValueError as error:
+            if len(reports) == 1:
+                raise
+            raise ValueError(f"report {index}: {error}") from error
+        port = report["parameters"]["port"]
+        observations.extend((index, port, phase, item) for phase, item in rows)
+        if report["experiment"] == "tcp-loopback-application-response-timeout":
+            response_rows.extend(rows)
+
     # Attribution and unused-flow accounting must see the same input.
     flows = tuple(flows)
-    destination_port = report["parameters"]["port"]
-    destination = f"127.0.0.1.{destination_port}"
-    # All observations share the loopback addresses and one destination port.
-    source_counts = Counter(item["source_port"] for _, item in observations)
+    # Loopback IPs are fixed. Source ports alone can repeat across destinations.
+    claims = Counter((item["source_port"], port) for _, port, _, item in observations)
     flows_by_identity = {}
     for flow_index, flow in enumerate(flows):
         initiator = flow.get("initiator")
@@ -410,7 +429,8 @@ def correlate(report, flows):
         flows_by_identity.setdefault((initiator, responder), []).append((flow_index, flow))
     results = []
     consumed = set()
-    for phase, observation in observations:
+    for index, destination_port, phase, observation in observations:
+        destination = f"127.0.0.1.{destination_port}"
         source = f"127.0.0.1.{observation['source_port']}"
         candidates = flows_by_identity.get((source, destination), [])
         expected = expected_classification(observation)
@@ -424,7 +444,7 @@ def correlate(report, flows):
         elif len(candidates) > 1:
             status = "ambiguous"
             ambiguity_reason = "multiple_candidate_flows"
-        elif source_counts[observation["source_port"]] > 1:
+        elif claims[observation["source_port"], destination_port] > 1:
             status = "ambiguous"
             ambiguity_reason = "multiple_socket_observations"
         else:
@@ -463,6 +483,8 @@ def correlate(report, flows):
             ),
             "matched": status == "matched",
         }
+        if len(reports) > 1:
+            result["report_index"] = index
         if phase == "application_response":
             result["connect_elapsed_ms"] = observation["connect_elapsed_ms"]
             result["application_response_bytes"] = observation["response_bytes"]
@@ -520,8 +542,8 @@ def correlate(report, flows):
         "evidence_complete": evidence_complete,
         "correlations": results,
     }
-    if report["experiment"] == "tcp-loopback-application-response-timeout":
-        summary["read_summary"] = _read_summary(observations)
+    if response_rows:
+        summary["read_summary"] = _read_summary(response_rows)
     return summary
 
 
@@ -552,6 +574,10 @@ def evaluate_policy(result, require_ack_validation=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Correlate socket JSON with sanitized tcpdump text")
+    parser.add_argument(
+        "--companion-report", action="append", default=[], metavar="JSON",
+        help="include one additional socket report from the same run",
+    )
     parser.add_argument("socket_json")
     parser.add_argument("tcpdump_text")
     parser.add_argument("--require-ack-validation", action="store_true")
@@ -561,13 +587,21 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
-        report = load_socket_report(read_evidence_text(args.socket_json, "socket report"))
+        if len(args.companion_report) > 1:
+            raise ValueError("only one companion report is supported")
+        reports = [load_socket_report(read_evidence_text(args.socket_json, "socket report"))]
+        if args.companion_report:
+            text = read_evidence_text(args.companion_report[0], "companion report")
+            try:
+                reports.append(load_socket_report(text))
+            except ValueError as error:
+                raise ValueError(f"companion report: {error}") from error
         flows = classify_flows(
             parse_tcpdump(
                 read_evidence_text(args.tcpdump_text, "packet evidence"), records_only=args.records_only,
             )
         )
-        result = correlate(report, flows)
+        result = correlate_reports(reports, flows)
     except ValueError as error:
         parser.error(f"invalid evidence input: {error}")
     policy = evaluate_policy(result, args.require_ack_validation)

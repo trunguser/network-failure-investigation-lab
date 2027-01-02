@@ -102,24 +102,24 @@ teardown packet, TCP checksum or the authenticity of the source files.
 
 ## Replay without a listener or capture privileges
 
-From the repository root, first check the entire stream. Then partition it
-by the two report destinations. The commands preserve original line numbers
-by blanking the other report's rows. The replay test checks the partition by
-endpoint and verifies that every packet belongs to exactly one report.
+From the repository root, replay both reports against all 18 records.
+The packet file stays intact, so line numbers and unused flows remain visible.
 
 ```sh
 d=docs/evidence/macos-2027-01-02
 python3 packet_evidence.py "$d/headers.txt" --expect-handshakes 2 --expect-refusals 1 --require-ack-validation
-tmp=$(mktemp -d)
-sed '11,$s/.*//' "$d/headers.txt" > "$tmp/connect.txt"
-sed '1,10s/.*//' "$d/headers.txt" > "$tmp/response.txt"
-python3 evidence_correlation.py "$d/connect.json" "$tmp/connect.txt" --require-ack-validation
-python3 evidence_correlation.py "$d/response.json" "$tmp/response.txt" --require-ack-validation
-python3 -m unittest discover -s tests -p test_same_run.py -v
+python3 evidence_correlation.py "$d/connect.json" "$d/headers.txt" --companion-report "$d/response.json" --require-ack-validation --records-only
+python3 -m unittest discover -s tests -p test_joint_replay.py -v
 ```
 
-Expect two matches and one match respectively, all three ACK checks validated,
-no unused flows and no ambiguous assignments. As a negative control, give the
+Expect three matches, three validated ACK checks, one attempted read and
+zero unused flows. In joint output, `report_index` is 1 for the positional
+report and 2 for the companion. The read summary includes only response
+observations. Two attempts claiming the same directional endpoints cannot
+both use a single flow. Reusing a source port with another destination is
+a different identity.
+
+As a negative control, give the
 connect report the whole stream. Its two matches still leave the third flow
 unused, so evidence closure must fail. Selecting only favorable packet lines
 without accounting for the remainder would hide this failure.
