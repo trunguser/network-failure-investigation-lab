@@ -289,6 +289,21 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(correlation["application_response_errno_name"], "ECONNRESET")
         self.assertEqual(correlation["application_response_elapsed_ms"], 0.4)
 
+    def test_missing_read_errno_supports_only_unknown_error(self):
+        item = response_observation(1, 51000, "error")
+        report = self.response_report(item)
+        report.update(response_timeout_count=0, response_error_count=1)
+        item["response_errno_name"] = "ECONNRESET"
+        with self.assertRaisesRegex(ValueError, "response read error requires a positive errno"):
+            correlate(report, self.flows)
+
+        item["response_errno_name"] = "UNKNOWN"
+        row = correlate(report, self.flows)["correlations"][0]
+        self.assertEqual(row["observed_packet_classification"], "handshake")
+        self.assertEqual(row["application_response_outcome"], "error")
+        self.assertIsNone(row["application_response_errno_number"])
+        self.assertEqual(row["application_response_errno_name"], "UNKNOWN")
+
     def test_response_report_rejects_missing_or_invalid_response_duration(self):
         cases = (None, -0.1, float("nan"), True)
         for response_elapsed in cases:
