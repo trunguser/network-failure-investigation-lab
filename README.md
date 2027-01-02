@@ -91,8 +91,8 @@ Expectation mode also requires zero `unclassified` flows, so expected counts can
 same file contains an unexplained or unasserted packet sequence. The command exits non-zero when a
 count differs. A handshake is accepted only when packet direction also matches client `SYN`,
 server `SYN-ACK`, and client `ACK`; an incomplete or reversed sequence is reported as
-`unclassified`. When numeric metadata is present, both handshake acknowledgements must cover the
-opposite SYN sequence, including 32-bit wrap; a conflict is `unclassified`.
+`unclassified`. Each available ACK must cover the opposite SYN when its sequence is known,
+including 32-bit wrap. A conflict makes the flow `unclassified` even if the other pair is missing.
 `handshake_ack_validation` records `validated`, `mismatched`, `unavailable`, or `not_applicable`, so
 captures with removed sequence numbers remain explicitly weaker. When sequence metadata is present,
 a `RST-ACK` refusal must acknowledge the

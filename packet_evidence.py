@@ -222,21 +222,17 @@ def handshake_ack_validation(events):
         and events[ack_index]["destination"] == responder
     ):
         return "not_applicable"
-    required = (
-        events[0]["sequence_number"],
-        events[syn_ack_index]["acknowledgement_number"],
-        events[syn_ack_index]["sequence_number"],
-        events[ack_index]["acknowledgement_number"],
+    pairs = (
+        (events[0]["sequence_number"], events[syn_ack_index]["acknowledgement_number"]),
+        (events[syn_ack_index]["sequence_number"], events[ack_index]["acknowledgement_number"]),
     )
-    if any(value is None for value in required):
-        return "unavailable"
-    client_syn, server_ack, server_syn, client_ack = required
-    if (
-        server_ack != (client_syn + 1) % TCP_SEQUENCE_MODULUS
-        or client_ack != (server_syn + 1) % TCP_SEQUENCE_MODULUS
-    ):
-        return "mismatched"
-    return "validated"
+    complete = True
+    for sequence, acknowledgement in pairs:
+        if sequence is None or acknowledgement is None:
+            complete = False
+        elif acknowledgement != (sequence + 1) % TCP_SEQUENCE_MODULUS:
+            return "mismatched"
+    return "validated" if complete else "unavailable"
 
 
 def reset_ack_validation(events):

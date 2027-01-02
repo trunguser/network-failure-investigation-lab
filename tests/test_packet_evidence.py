@@ -207,6 +207,24 @@ class PacketEvidenceTests(unittest.TestCase):
                 self.assertEqual(flow["classification"], "unclassified")
                 self.assertEqual(flow["handshake_ack_validation"], "mismatched")
 
+    def test_partial_handshake_checks_each_available_ack_pair(self):
+        for syn, reply, ack, expected in (
+            (", seq 100", ", ack 999", "", "mismatched"),
+            ("", ", seq 200", ", ack 999", "mismatched"),
+            (", seq 100", ", ack 101", "", "unavailable"),
+            ("", ", seq 200", ", ack 201", "unavailable"),
+        ):
+            with self.subTest(syn=syn, reply=reply, ack=ack):
+                raw = "\n".join((
+                    f"12:00:00.000001 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [S]{syn}",
+                    f"12:00:00.000002 IP 127.0.0.1.45000 > 127.0.0.1.51000: Flags [S.]{reply}",
+                    f"12:00:00.000003 IP 127.0.0.1.51000 > 127.0.0.1.45000: Flags [.]{ack}",
+                ))
+                flow = classify_flows(parse_tcpdump(raw))[0]
+                self.assertEqual(flow["handshake_ack_validation"], expected)
+                classification = "unclassified" if expected == "mismatched" else "handshake"
+                self.assertEqual(flow["classification"], classification)
+
     def test_handshake_marks_missing_sequence_metadata_unavailable(self):
         raw = "\n".join((
             "12:00:00.000001 IP 127.0.0.1.51000 > "
