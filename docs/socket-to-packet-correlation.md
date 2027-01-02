@@ -204,7 +204,8 @@ connection.
 Handshake flow output applies the same evidence-strength model through
 `handshake_ack_validation`. `validated` requires the server SYN-ACK to acknowledge the client SYN
 and the final client ACK to acknowledge the server SYN, including sequence wrap. A numeric conflict
-makes the flow `unclassified`; removed or absent sequence metadata is `unavailable` and retains only
+makes the flow `unclassified` even if the other pair is incomplete. Without a conflict,
+incomplete metadata yields `unavailable` and retains only
 the flags-and-direction handshake conclusion. This field checks packet consistency, not whether the
 capture is complete or authentic.
 
