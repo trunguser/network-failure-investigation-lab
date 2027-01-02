@@ -135,7 +135,12 @@ def _connect_summary_matches(summary, observations):
         *summary["errno_distribution"].values(),
         *(item["sample_count"] for item in summary["timing_by_outcome"].values()),
     ]
-    return all(type(count) is int for count in counts)
+    # JSON booleans also compare equal to 0 ms and 1 ms.
+    return all(type(count) is int for count in counts) and all(
+        item[key] is None or type(item[key]) in (int, float)
+        for item in summary["timing_by_outcome"].values()
+        for key in ("minimum_ms", "median_ms", "maximum_ms")
+    )
 
 
 def validate_connect_report(report):

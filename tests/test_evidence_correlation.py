@@ -106,6 +106,18 @@ class EvidenceCorrelationTests(unittest.TestCase):
         for phase in ("listening", "closed"):
             self.report[phase] = summarize(self.report["observations"][phase])
 
+    def test_summary_timing_rejects_booleans_equal_to_numeric_samples(self):
+        for elapsed in (0, 1):
+            self.report["observations"]["listening"][0]["elapsed_ms"] = elapsed
+            self.refresh_summaries()
+            validate_socket_report(self.report)
+            for key in ("minimum_ms", "median_ms", "maximum_ms"):
+                with self.subTest(elapsed=elapsed, key=key):
+                    report = deepcopy(self.report)
+                    report["listening"]["timing_by_outcome"]["connected"][key] = bool(elapsed)
+                    with self.assertRaisesRegex(ValueError, "listening summary"):
+                        validate_socket_report(report)
+
     def test_exact_unique_match(self):
         self.flows[0] = flow(
             51000,
