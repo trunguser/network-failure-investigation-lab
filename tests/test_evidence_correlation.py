@@ -783,6 +783,27 @@ class EvidenceCorrelationTests(unittest.TestCase):
                 check=False,
             )
 
+    def test_oversized_integer_timings_are_report_errors(self):
+        oversized = 10 ** 400
+        for key in ("connect_elapsed_ms", "response_elapsed_ms", "elapsed_ms"):
+            with self.subTest(key=key):
+                report = self.response_report()
+                report["observations"][0][key] = oversized
+                with self.assertRaisesRegex(ValueError, "invalid timing"):
+                    validate_socket_report(report)
+
+        self.report["observations"]["listening"][0]["elapsed_ms"] = oversized
+        completed = self.run_correlation_cli("")
+        self.assertEqual(completed.returncode, 2)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("invalid elapsed time", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr)
+
+        for report in (self.report, self.response_report()):
+            report["parameters"]["timeout_seconds"] = oversized
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                validate_socket_report(report)
+
     def test_cli_strict_ack_validation_rejects_unavailable_metadata(self):
         packet_text = "\n".join((
             "12:00:00.000001 IP 127.0.0.1.51000 > "
