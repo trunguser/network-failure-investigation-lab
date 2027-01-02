@@ -69,6 +69,15 @@ The summary reports sample, success, and error counts; errno distribution; and m
 and maximum elapsed time within each outcome type. Eight attempts are useful for classifying the
 outcome in this lab, but the sample is too small and uncontrolled for benchmarking.
 
+## Check a saved report offline
+
+Run `python3 validate_report.py docs/evidence/macos-2027-01-02/connect.json`
+from the repository root. Expect two observations and exit code 0. Substitute
+`response.json` in the same directory for the one-observation response case.
+An unreadable or inconsistent report exits 2 with a diagnostic on stderr.
+The check covers internal consistency only. It cannot verify a handshake,
+establish a timeout cause or confirm packet coverage.
+
 ## Packet evidence
 
 The narrow parser accepts sanitized `tcpdump` text and classifies `SYN`, `SYN-ACK`, `ACK`, `FIN`,
