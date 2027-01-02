@@ -21,6 +21,9 @@ and [offline replay commands](docs/same-run-loopback.md#replay-without-a-listene
 All three flows passed numeric ACK checks. The packet timeline shows when the
 client closed, while the socket report identifies which operation timed out.
 
+[Replay three alternative read outcomes against one synthetic handshake](docs/timeout-controls.md)
+to see why ACK validation alone cannot identify a read timeout.
+
 ## Experiment boundary
 
 - IPv4 loopback only; the target is fixed at `127.0.0.1`.

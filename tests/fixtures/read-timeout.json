@@ -1,0 +1,28 @@
+{
+  "experiment": "tcp-loopback-application-response-timeout",
+  "parameters": {
+    "target": "127.0.0.1",
+    "port": 45000,
+    "attempts": 1,
+    "timeout_seconds": 0.1
+  },
+  "connect_success_count": 1,
+  "response_timeout_count": 1,
+  "response_error_count": 0,
+  "observations": [
+    {
+      "attempt_index": 1,
+      "source_port": 51000,
+      "connect_outcome": "connected",
+      "connect_errno_name": null,
+      "connect_errno_number": null,
+      "connect_elapsed_ms": 0.1,
+      "response_outcome": "timeout",
+      "response_elapsed_ms": 99.9,
+      "response_errno_number": null,
+      "response_errno_name": null,
+      "response_bytes": 0,
+      "elapsed_ms": 100.0
+    }
+  ]
+}
