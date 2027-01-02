@@ -131,8 +131,17 @@ A self-directed tuple cannot establish which side sent a reply in this two-endpo
 
 The verifier reports `matched`, `missing`, `mismatched`, or `ambiguous` for each observation. Missing
 means the capture does not contain enough evidence; it does not establish timeout, firewall policy,
-or packet loss. Mismatched means one candidate conflicts with the application outcome. Ambiguous
-means the evidence cannot identify one unique candidate.
+or packet loss. Ambiguous means the evidence cannot identify one unique candidate.
+
+A `mismatched` observation has one attributed flow but no verified match.
+Inspect `mismatch_reason` before treating this result as a contradiction.
+
+- `no_packet_expectation` means the socket error lacks a supported mapping.
+  This takes precedence even if the flow is unclassified.
+- `unclassified_flow` means a mapping exists but the packet exchange is inconclusive.
+- `classification_conflict` means two supported classes disagree.
+
+All three fail closure. Other statuses carry a null reason.
 
 When several flows share an identity, `ambiguity_reason` is `multiple_candidate_flows`.
 With just one flow and several socket observations, every competing observation is `ambiguous`.
@@ -256,11 +265,3 @@ above.
 Test fixtures are synthetic, sanitized inputs used to protect invariants. They are not described as
 new packet captures. Remaining limits include clock-domain alignment, truncated capture, dropped
 packets, retransmission ambiguity, NAT outside this loopback scope, and OS-specific TCP behavior.
-
-## Interpreting a mismatch
-
-Inspect `mismatch_reason` before treating a mismatch as a contradiction.
-`no_packet_expectation` means the socket error lacks a supported mapping.
-Otherwise, `unclassified_flow` means the candidate does not establish a
-supported exchange. Only `classification_conflict` indicates two different
-supported classes. All three fail closure. Other statuses carry null.
