@@ -256,3 +256,12 @@ above.
 Test fixtures are synthetic, sanitized inputs used to protect invariants. They are not described as
 new packet captures. Remaining limits include clock-domain alignment, truncated capture, dropped
 packets, retransmission ambiguity, NAT outside this loopback scope, and OS-specific TCP behavior.
+
+## Which attempts reached the read?
+
+For response reports, `read_summary.attempted` counts calls that produced
+`received`, `closed`, `timeout` or `error`. These counts appear under
+`read_summary.outcomes`. Add `skipped_after_connect` and `connect_failed`
+to the attempted count to recover the observation count. If attempted is
+zero, a timeout fraction among reads is undefined. Missing packets do
+not remove socket observations from these counts.

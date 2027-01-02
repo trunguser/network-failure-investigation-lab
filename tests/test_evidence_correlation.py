@@ -358,6 +358,25 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_read_denominator_with_missing_packets(self):
+        report = self.response_report()
+        report["parameters"]["attempts"] = 4
+        report["connect_success_count"] = 3
+        rows = report["observations"]
+        rows.append(response_observation(2, 51001, "closed"))
+        for index in (3, 4):
+            row = response_observation(index, 51000 + index, "not_attempted")
+            row["response_elapsed_ms"] = None
+            rows.append(row)
+        rows[-1].update(connect_outcome="error", connect_errno_name="UNKNOWN")
+        self.assertEqual(correlate(report, [])["read_summary"], {
+            "attempted": 2,
+            "outcomes": {"received": 0, "closed": 1, "timeout": 1, "error": 0},
+            "skipped_after_connect": 1,
+            "connect_failed": 1,
+        })
+        self.assertNotIn("read_summary", correlate(self.report, []))
+
     def test_response_report_rejects_impossible_stage_timing(self):
         report = self.response_report()
         report["observations"][0]["response_elapsed_ms"] = 100.0
