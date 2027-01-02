@@ -557,6 +557,30 @@ class EvidenceCorrelationTests(unittest.TestCase):
         self.assertEqual(result["ack_validation_counts"]["unattributed"], 1)
         self.assertFalse(result["ack_validation_complete"])
 
+    def test_unmapped_error_with_validated_handshake_stays_unverified(self):
+        self.report["observations"]["closed"][0].update(errno_name="UNKNOWN", errno_number=None)
+        self.refresh_summaries()
+        self.flows[1] = flow(51001, 45000, "handshake", ack_validation="validated")
+        result = correlate(self.report, self.flows)
+        row = result["correlations"][1]
+        self.assertEqual(row["mismatch_reason"], "no_packet_expectation")
+        self.assertEqual(row["packet_ack_validation"], "validated")
+        self.assertFalse(evaluate_policy(result)["passed"])
+
+    def test_mismatch_reason_distinguishes_inconclusive_evidence(self):
+        def reasons(flows):
+            return [row["mismatch_reason"] for row in correlate(self.report, flows)["correlations"]]
+
+        self.assertEqual(reasons(self.flows[:1]), [None, None])
+        self.assertEqual(reasons([self.flows[0], flow(51001, 45000, "handshake")]),
+                         [None, "classification_conflict"])
+        self.flows[1]["classification"] = "unclassified"
+        self.flows[1]["reset_ack_validation"] = "not_applicable"
+        self.assertEqual(reasons(self.flows), [None, "unclassified_flow"])
+        self.report["observations"]["closed"][0].update(errno_name="UNKNOWN", errno_number=None)
+        self.refresh_summaries()
+        self.assertEqual(reasons(self.flows), [None, "no_packet_expectation"])
+
     def test_classification_conflict_is_mismatched(self):
         result = correlate(
             self.report,

@@ -354,6 +354,14 @@ def validate_observation(observation, phase, destination_port):
         raise ValueError("socket observation has an unsupported outcome")
 
 
+def _mismatch_reason(expected, observed):
+    if expected is None:
+        return "no_packet_expectation"
+    if observed == "unclassified":
+        return "unclassified_flow"
+    return "classification_conflict"
+
+
 def expected_classification(observation):
     outcome = observation.get("outcome", observation.get("connect_outcome"))
     errno_name = observation.get("errno_name", observation.get("connect_errno_name"))
@@ -442,6 +450,9 @@ def correlate(report, flows):
             "packet_ack_validation": packet_ack_validation,
             "status": status,
             "ambiguity_reason": ambiguity_reason,
+            "mismatch_reason": (
+                _mismatch_reason(expected, observed) if status == "mismatched" else None
+            ),
             "matched": status == "matched",
         }
         if phase == "application_response":
