@@ -578,6 +578,16 @@ class EvidenceCorrelationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "loopback"):
             correlate(self.report, self.flows)
 
+    def test_diagnostics_locate_invalid_records(self):
+        self.report["observations"]["closed"][0] = None
+        with self.assertRaisesRegex(ValueError, "closed observation 1: .*schema"):
+            validate_socket_report(self.report)
+        report = self.response_report()
+        report["parameters"]["attempts"] = 2
+        report["observations"].append(response_observation(2, 0))
+        with self.assertRaisesRegex(ValueError, "response observation 2: .*source port"):
+            validate_socket_report(report)
+
     def test_rejects_missing_phase_observation(self):
         report = deepcopy(self.report)
         report["observations"]["closed"] = []

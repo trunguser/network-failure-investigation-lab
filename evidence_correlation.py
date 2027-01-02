@@ -166,10 +166,13 @@ def validate_connect_report(report):
         observations = report["observations"][phase]
         if not isinstance(observations, list) or len(observations) != attempts:
             raise ValueError(f"socket report {phase} observation count does not match parameters")
-        if [item.get("attempt_index") for item in observations if isinstance(item, dict)] != list(range(1, attempts + 1)):
-            raise ValueError(f"socket report {phase} attempt indexes are not sequential")
-        for observation in observations:
-            validate_observation(observation, phase, parameters["port"])
+        for position, observation in enumerate(observations, start=1):
+            try:
+                validate_observation(observation, phase, parameters["port"])
+            except ValueError as error:
+                raise ValueError(f"socket report {phase} observation {position}: {error}") from error
+            if observation["attempt_index"] != position:
+                raise ValueError(f"socket report {phase} attempt indexes are not sequential at position {position}")
         if not _connect_summary_matches(report[phase], observations):
             raise ValueError(f"socket report {phase} summary does not match observations")
     return [
@@ -204,10 +207,13 @@ def validate_response_report(report):
     observations = report["observations"]
     if not isinstance(observations, list) or len(observations) != attempts:
         raise ValueError("response observation count does not match parameters")
-    if [item.get("attempt_index") for item in observations if isinstance(item, dict)] != list(range(1, attempts + 1)):
-        raise ValueError("response attempt indexes are not sequential")
-    for observation in observations:
-        validate_response_observation(observation, parameters["port"])
+    for position, observation in enumerate(observations, start=1):
+        try:
+            validate_response_observation(observation, parameters["port"])
+        except ValueError as error:
+            raise ValueError(f"response observation {position}: {error}") from error
+        if observation["attempt_index"] != position:
+            raise ValueError(f"response attempt indexes are not sequential at position {position}")
     if (
         type(report["connect_success_count"]) is not int
         or not 0 <= report["connect_success_count"] <= attempts
