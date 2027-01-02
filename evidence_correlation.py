@@ -555,11 +555,17 @@ def main(argv=None):
     parser.add_argument("socket_json")
     parser.add_argument("tcpdump_text")
     parser.add_argument("--require-ack-validation", action="store_true")
+    parser.add_argument(
+        "--records-only", action="store_true",
+        help="require packet records and reject unrecognized non-comment lines",
+    )
     args = parser.parse_args(argv)
     try:
         report = load_socket_report(read_evidence_text(args.socket_json, "socket report"))
         flows = classify_flows(
-            parse_tcpdump(read_evidence_text(args.tcpdump_text, "packet evidence"))
+            parse_tcpdump(
+                read_evidence_text(args.tcpdump_text, "packet evidence"), records_only=args.records_only,
+            )
         )
         result = correlate(report, flows)
     except ValueError as error:
